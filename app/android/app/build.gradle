@@ -1,0 +1,107 @@
+apply plugin: 'com.android.application'
+
+/*
+ * release 签名。
+ *
+ * 密码**不写在这个文件里** —— 这里只放「去哪读密码」的逻辑，凭据本身在
+ * android/keystore.properties（被 app/.gitignore 挡着，不进版本库），
+ * 密钥库文件更是放在项目之外（~/.claude/android-keys/）。
+ *
+ * ⚠️ 文件不在时**不报错**，只是回落到未签名 —— 这样 `npm run build` 之类的
+ *    纯前端流程、以及别人 clone 下来跑 debug 构建都不会被挡住。
+ *    代价是 assembleRelease 会产出一个 unsigned apk，所以签名状态**必须验**
+ *    （`./gradlew signingReport`，见第八节验证清单）。
+ */
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+} else {
+    logger.warn('keystore.properties not found - release builds will be UNSIGNED')
+}
+
+android {
+    namespace = "com.wanwei.student.schedule"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.wanwei.student.schedule"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // ⚠️ 这两个是 App 自更新的**唯一依据**，改一个都得两个一起改：
+        //    versionCode 决定"要不要提示更新"（JS 侧比的就是它，系统安装器也只认它），
+        //    versionName 是给人看的。
+        //    忘了递增 = App 永远不提示更新；强行装也会被系统拒（"应用未安装"）。
+        //    发布用的 dist/download/latest.json 会**从这个文件解析**这两个值，
+        //    不在别处手写第二份（见 scripts/发布APK.mjs）。
+        versionCode 21
+        versionName "2.11"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                // storeFile 里存的是绝对路径（密钥库在项目之外），file() 能直接吃
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+                // v1 关掉：minSdk 是 29，能装的设备最低也是 Android 10（API 29），
+                // 而 v1（JAR 签名）只是给 Android 7 以前那一档兜底的，这里用不到。
+                // 下面两行都打开，但**实测产物最终是 v3 单签**
+                // （`apksigner verify --verbose`：v1=false v2=false v3=true）——
+                // minSdk ≥ 28 时 v2 已经是多余的，AGP 会自己略过。这不是配置写错了。
+                // （2026-10-11 从 minSdk 31 降到 29，上面这段结论不变：29 仍 ≥ 28。）
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // 没有 keystore.properties 时不挂签名，构建照样跑得完（产出 unsigned apk）
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            // 关掉代码混淆：这个壳里没有自己的 Java 代码，混淆收益为零，
+            // 却会因为改类名把 Capacitor 的插件注册搞坏（那边靠反射找类）。
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通知栏小图标。
+
+  ⚠️ 通知小图标**必须单色** —— 系统只取它的 alpha 通道，再按自己的主题染色，
+     填什么颜色都会被覆盖。所以这个文件里没有"设计"，只有一个剪影。
+
+  ⚠️ 千万别拿 `ic_launcher_foreground.png` 顶上：那是一张彩色图，当小图标用
+     会在 API 21+ 整张糊成一个白方块。这是这个功能里最容易漏、也最容易在现场
+     一眼看出来的坑。
+
+  形状取自 Material 的 schedule（时钟），24dp 视口，和字体图标同一套网格。
+  两条 path：外面一圈表盘（第二个子路径反向绕，挖出中间的洞），里面是时针分针。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8z" />
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.5,7H11v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z" />
+</vector>

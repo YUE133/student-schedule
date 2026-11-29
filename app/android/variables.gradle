@@ -1,0 +1,34 @@
+ext {
+    // Android 10（API 29）及以上（Capacitor 8 的模板默认是 24）。
+    //
+    // 2026-10-11 从 31 降到 29：有同学的手机是 Android 11，31 直接装不上
+    // （adb install 报 INSTALL_FAILED_OLDER_SDK: Requires newer sdk version #31）。
+    //
+    // 降之前逐条查过，Android 10/11 上**没有**需要新写的兼容分支：
+    //   - 文件导出（NativeFilesPlugin）用的 MediaStore / IS_PENDING / RELATIVE_PATH
+    //     正好都是 API 29 起 —— 29 就是它的地板
+    //   - canScheduleExactAlarms() 是 API 31 才有的方法，已补版本闸
+    //     （见 NativeRemindersPlugin.canScheduleExact，不加会在 Android 10/11 上崩）
+    //   - POST_NOTIFICATIONS(33) / SCHEDULE_EXACT_ALARM(31) / USE_EXACT_ALARM(33)
+    //     这几条清单声明在 10/11 上会被系统忽略，多余声明不报错
+    //   - 启动屏走 core-splashscreen 自带的 backport（库内含 API 23 起的实现），
+    //     自适应图标（26+）本来就在 minSdk 之下，res/ 里那堆 legacy mipmap 只是兜底
+    //
+    // ⚠️ 真正的门槛不在系统版本，在 **WebView**：端侧 OCR 的 SIMD 内核要 Chrome 91+，
+    //    玻璃效果的 backdrop-filter 要 76+。实测 Android 11 + WebView 97 两项都够；
+    //    WebView 更老（< 91）的机器会是「装得上、但认不出课表」，那不是 minSdk 管得着的。
+    minSdkVersion = 29
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    androidxActivityVersion = '1.11.0'
+    androidxAppCompatVersion = '1.7.1'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.17.0'
+    androidxFragmentVersion = '1.8.9'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.14.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '14.0.1'
+}

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      禁止双指放大。学生端和管理后台是同一份前端，改这一处两边都生效。
+      ⚠️ maximum-scale=1 / user-scalable=no 在 Chrome、安卓 WebView 上就够了；
+         iOS Safari 从 iOS 10 起**故意无视**这两个值，所以在下面补一段 gesturestart
+         拦截。两处都留着，少一处就有一边能放大。
+      ⚠️ 没有加 touch-action: none —— 那会把手势整体禁掉，课表卡片的翻卡、
+         抽屉的下拉都要跟着坏。
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2F6B57" />
+    <meta name="description" content="清风润校园 · 廉洁教育课程表 —— 学 · 行 · 记 · 悟" />
+    <title>清风润校园 · 廉洁教育课程表</title>
+    <script>
+      /*
+       * 双指缩放的第二道闸。iOS Safari 不认 viewport 里的 user-scalable=no，
+       * 只能拦它的私有手势事件；Chrome / 安卓 WebView 本来就不会触发这两个事件，
+       * 挂了也无害。
+       * 只拦「双指缩放」这一类，不拦滚动和单指手势。
+       */
+      ;['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {
+        document.addEventListener(name, function (e) {
+          e.preventDefault()
+        })
+      })
+    </script>
+    <script>
+      /*
+       * 首屏定档。**必须**在样式表生效之前把 data-glass 写到 <html> 上：
+       *   1. 切过档的用户，否则每次冷启动都会先按默认的写实档画一帧再跳档，
+       *      肉眼就是「白光一闪」
+       *   2. 更重要的是**属性必须存在**：CSS 里有几条规则是 `html[data-glass] …`
+       *      开头的（TabBar 未选中态的对比度修正），属性没写上它们就不生效
+       * ⚠️ 所以这里是**无条件写入**，取值读不到就回落 'vivid'，不是「读到了才写」。
+       * ⚠️ 三个档位名在本文件、styles/index.css 的三档变量块、
+       *    src/store/useGlassStore.ts 各有一份，改要一起改。
+       * ⚠️ 用 try/catch 包住：隐私模式下 localStorage 是**直接抛异常**的，
+       *    不包的话这段脚本会把后面的东西一起带崩（本站唯一的阻塞脚本）。
+       */
+      var qfTier = 'vivid'
+      try {
+        var qfSaved = localStorage.getItem('qf-glass')
+        if (qfSaved === 'natural' || qfSaved === 'soft') qfTier = qfSaved
+      } catch (e) {
+        /* 读不到就用默认的写实档 */
+      }
+      document.documentElement.setAttribute('data-glass', qfTier)
+    </script>
+    <script>
+      /*
+       * 首屏定风格（经典 / 清新）。**和上面定档是同一个理由**：读到了就得赶在
+       * 样式表生效前写进 <html>，否则选了清新版的用户每次冷启动都会先按经典版
+       * 画一帧（宣纸底 + 玻璃卡），再跳成白底 —— 比没有这个功能还难受。
+       *
+       * ⚠️ **无条件写入**，取值读不到就回落 'classic'。CSS 那边是
+       *    `html[data-style='fresh']` 这种属性选择器，属性不存在就等于没有清新版，
+       *    而「经典版」并不需要额外规则 —— 但属性还是照写，方便排查。
+       * ⚠️ 档位名在本文件、store/useStyleStore.ts、styles/fresh.css 三处各有一份，
+       *    改要一起改（同 data-glass / data-bg / data-size 的约定）。
+       * ⚠️ 照旧 try/catch：隐私模式下 localStorage 直接抛，而这是阻塞脚本。
+       */
+      try {
+        var qfStyleSaved = localStorage.getItem('qf-style')
+        document.documentElement.setAttribute(
+          'data-style',
+          qfStyleSaved === 'fresh' ? 'fresh' : 'classic',
+        )
+      } catch (e) {
+        document.documentElement.setAttribute('data-style', 'classic')
+      }
+    </script>
+    <script>
+      /*
+       * 首屏定背景。**和上面定档那段是同一个理由**：读到了就得赶在样式表生效前
+       * 写进 <html>，否则每次冷启动都会先画一帧宣纸再跳成照片，肉眼就是「闪一下」。
+       *
+       * 这里只写 CSS 那一半（data-bg / --bg-photo / --bg-veil / --bg-base）。
+       * 照片模式的底膜 --glass-tint 要算照片亮度才能定，代价太大不往这里塞 ——
+       * 交给 useBackgroundStore 在模块加载时补上，中间只差一帧，看不出来。
+       *
+       * ⚠️ 键名 `qf-bg`、三个预设色值、浓度的默认值在
+       *    store/useBackgroundStore.ts 与 utils/background.ts 里各有一份，
+       *    改要一起改。和「档位名有三份副本」是同一类约定。
+       * ⚠️ 同样要 try/catch：隐私模式下 localStorage 直接抛，而这是阻塞脚本。
+       */
+      try {
+        var qfBg = JSON.parse(localStorage.getItem('qf-bg') || 'null')
+        var qfRootStyle = document.documentElement.style
+        if (qfBg && qfBg.kind === 'photo' && qfBg.src) {
+          document.documentElement.setAttribute('data-bg', 'photo')
+          qfRootStyle.setProperty('--bg-photo', 'url("' + qfBg.src + '")')
+          qfRootStyle.setProperty(
+            '--bg-veil',
+            (1 - (typeof qfBg.veil === 'number' ? qfBg.veil : 0.45)).toFixed(3),
+          )
+        } else if (qfBg && qfBg.kind === 'preset') {
+          var qfPapers = { cyan: '#F2F5F3', cinnabar: '#F8F3EF', lotus: '#F6F2F5' }
+          var qfPaper = qfPapers[qfBg.presetId]
+          if (qfPaper) {
+            document.documentElement.setAttribute('data-bg', 'preset')
+            qfRootStyle.setProperty('--bg-base', qfPaper)
+          }
+        }
+      } catch (e) {
+        /* 读不到就是宣纸原味 */
+      }
+    </script>
+    <script>
+      /*
+       * 首屏定文字档（字号 / 字重 / 文字颜色）。**和前两段是同一个理由**：
+       * 这三样改的是 <html> 上的属性，不赶在样式表之前写上，切过档的用户
+       * 每次冷启动都会先按默认档（16px / 常规 / 竹绿）画一帧再跳 ——
+       * 字号的跳档尤其显眼，整页文字会「抖」一下。
+       *
+       * ⚠️ 和上面一样是**无条件写全三项**，读不到就回落默认值。
+       *    CSS 那边是 `html[data-size='sm']` 这类属性选择器，属性不存在
+       *    就等于「没这一档」，靠 CSS 兜底反而要再写一套默认规则。
+       * ⚠️ 三组档位名在本文件、styles/index.css、store/useTypeStore.ts
+       *    各有一份，改要一起改（同 data-glass / data-bg 的约定）。
+       * ⚠️ 照旧 try/catch：隐私模式下 localStorage 直接抛，而这是阻塞脚本。
+       */
+      try {
+        var qfSize = localStorage.getItem('qf-size')
+        var qfWeight = localStorage.getItem('qf-weight')
+        var qfTone = localStorage.getItem('qf-tone')
+        var qfRoot = document.documentElement
+        qfRoot.setAttribute('data-size', qfSize === 'sm' || qfSize === 'lg' ? qfSize : 'md')
+        qfRoot.setAttribute(
+          'data-weight',
+          qfWeight === 'medium' || qfWeight === 'bold' ? qfWeight : 'normal',
+        )
+        qfRoot.setAttribute(
+          'data-tone',
+          qfTone === 'black' || qfTone === 'gray' ? qfTone : 'green',
+        )
+      } catch (e) {
+        /* 读不到就是默认档 */
+      }
+    </script>
+  </head>
+  <body>
+    <!--
+      自定义背景的兜底层。**必须是个独立的 fixed 元素，不能写到 body 的
+      background 上。**
+
+      原因在 styles/index.css:25-36 里写明了：`background-attachment: fixed`
+      和屏幕上的 `backdrop-filter` 撞在一起时，Android Chromium 会退化成
+      每帧重绘全屏。而移动端那条媒体查询会把 body 改成 `scroll`，`scroll` 下
+      `background-size: cover` 又是按 **body 元素高度**（页面可能几千 px）算的，
+      图直接被拉爆。两条路都堵死。
+
+      独立 fixed 图层两个问题一起解决，而且它和 `.glx-canvas` 是**同一种形态**
+      —— 那条路已经在线上跑着了，没有新风险。z-index:-2 让它落在 canvas（-1）
+      后面：canvas 亮着时照片由 shader 画（带折射），canvas 暗着时这层露出来兜底。
+    -->
+    <div class="bg-photo" aria-hidden="true"></div>
+    <div id="root"></div>
+    <!--
+      写实档的边缘折射滤镜（CSS 里用 backdrop-filter: … url(#lg-refract) 引用）。
+      低频噪声 → 高斯软化 → 按噪声的红/绿通道把画面整体位移一点点，
+      出来就是「玻璃厚薄不均、棱上画面在游动」的观感。seed 写死是为了每次
+      刷新纹理一致 —— 换成随机数的话每次进页面玻璃的纹路都在跳。
+
+      ⚠️ x/y/width/height 往外扩到 -35%/170% 是**必须**的：默认的 -10%/120%
+         会把位移出去的像素裁掉，卡片四周出现一圈硬边。
+      ⚠️ color-interpolation-filters="sRGB" 也是必须的；缺了它滤镜在 linearRGB
+         里算，玻璃会整体发灰发闷。
+      ⚠️ width/height 归零 + absolute，别让它占版面。
+    -->
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      style="position: absolute; width: 0; height: 0; overflow: hidden"
+    >
+      <defs>
+        <filter
+          id="lg-refract"
+          x="-35%"
+          y="-35%"
+          width="170%"
+          height="170%"
+          color-interpolation-filters="sRGB"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.008 0.012"
+            numOctaves="1"
+            seed="7"
+            result="lg-noise"
+          />
+          <feGaussianBlur in="lg-noise" stdDeviation="2.2" result="lg-soft-noise" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="lg-soft-noise"
+            scale="16"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. 没被任何界面用到，只是模板留下的根主题。 -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <!--
+      AppTheme.NoActionBar：**启动屏退场之后，App 真正跑起来用的主题**
+      （见下面 AppTheme.NoActionBarLaunch 的 postSplashScreenTheme）。
+    -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+
+        <!--
+          窗口底色 = 宣纸米白。
+
+          这不是装饰：WebView 画第一帧之前，屏幕上露出来的就是它。模板继承的是
+          DayNight 主题，**系统开了深色模式时这里会变成深色** —— 一个浅色 App
+          启动时先闪一下深色再跳成米白，很扎眼。所以这里既钉死 Light 系主题、
+          又把底色显式写成纸色。
+        -->
+        <item name="android:windowBackground">@color/paperBackground</item>
+
+        <!-- 深色状态栏文字/图标。App 本体是浅色的，默认的浅色图标会看不见。 -->
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!--
+      AppTheme.NoActionBarLaunch：**只活在启动那一瞬间**的主题。
+
+      parent 必须是 Theme.SplashScreen（androidx core-splashscreen 提供的）：
+      @capacitor/splash-screen 会调 installSplashScreen()，它按主题名硬找这一支，
+      换了 parent 就直接退回旧的那套遮盖 View（SplashScreen.java 里那个 try/catch）。
+    -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <!-- 深蓝紫底，和图标自己的背景同色 -->
+        <item name="windowSplashScreenBackground">@color/splashBackground</item>
+        <!-- 图标层：用的是自适应图标的**前景层**（= 整张「万维」图）。
+             系统会把它按圆形蒙版压在底色上，因为图自带同色系深底，
+             看起来就是「logo 浮在自己的底色上」，不会切出一个白方块。 -->
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+
+        <!--
+          ⚠️ 这一条不能省。启动屏退场后要把主题交还给 AppTheme.NoActionBar，
+          否则窗口会**一直停在启动屏主题上**：底色不会跟过来，状态栏样式也是启动屏那套。
+        -->
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+
+        <!-- 低版本/兜底路径的窗口底色。用纯色而不是图片：
+             方形启动图铺到 9:19.5 的屏幕上会被拉伸，logo 直接变形。 -->
+        <item name="android:windowBackground">@color/splashBackground</item>
+        <item name="android:background">@color/splashBackground</item>
+    </style>
+</resources>

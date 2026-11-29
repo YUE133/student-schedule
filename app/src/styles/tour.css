@@ -1,0 +1,913 @@
+/*
+ * 每个版本首次启动的「更新介绍」过场（components/FeatureTour.tsx）。
+ *
+ * 只在升级后的**第一次**打开时播一次，可以跳过。占屏幕约九成。
+ *
+ * 这里只有装饰性动画，全部走 CSS keyframes —— 过场本身不需要 React 每帧重渲染，
+ * 掉帧的代价比多写几行动画大得多。所有动画都用 `--qf-*` 变量取色，
+ * 两套风格各自成立（经典版是竹绿 / 朱砂，清新版是青绿 / 荧光红）。
+ *
+ * ⚠️ 动画名统一加 `tour-` 前缀。index.css 里已经有一批全局 keyframes
+ *    （rise / pulse 等），重名会静默覆盖。
+ * ⚠️ 所有循环动画的周期都是 `--tour-cycle`（4.6s），必须和 FeatureTour.tsx
+ *    里的 SCENE_MS 一致；改一个就两个一起改。
+ */
+
+/* ── 遮罩与面板 ─────────────────────────────────────────────────────────── */
+
+.tour-mask {
+  --tour-cycle: 4.6s;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgb(var(--qf-ink) / 0.42);
+  animation: tour-fade-in 0.28s ease both;
+}
+
+.tour-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 92vw;
+  /* 老 WebView 不认 dvh，先给 vh 兜底（和 .min-h-app 同一种写法） */
+  height: 88vh;
+  height: 88dvh;
+  max-width: 640px;
+  max-height: 820px;
+  overflow: hidden;
+  border-radius: 24px;
+  background-color: rgb(var(--qf-paper));
+  box-shadow: 0 24px 60px rgba(10, 30, 26, 0.3);
+  animation: tour-pop-in 0.34s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem 0;
+}
+
+.tour-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background-color: rgb(var(--qf-moss) / 0.12);
+  color: rgb(var(--qf-moss));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tour-skip {
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  color: rgb(var(--qf-muted));
+  font-size: 0.75rem;
+  transition: background-color 0.2s, color 0.2s;
+}
+.tour-skip:hover {
+  background-color: rgb(var(--qf-faint));
+  color: rgb(var(--qf-ink));
+}
+
+/* 进度条。key 每次切场景都会重挂，动画从头开始 —— 这就是「当前这一页还剩多久」 */
+.tour-progress {
+  margin: 0.75rem 1.125rem 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: rgb(var(--qf-faint));
+}
+.tour-progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: rgb(var(--qf-moss));
+  transform-origin: left center;
+  animation: tour-progress var(--tour-cycle) linear both;
+}
+
+/* 舞台。art 和文案各自 key，切场景时整块淡入 */
+.tour-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1.5rem 0;
+  overflow: hidden;
+}
+
+/*
+ * 画面区不再抢走整块剩余高度。给它一个 44vh 的期望高度（上限 300px），
+ * 让画面和文案作为一组居中 —— 否则在 900px 高的手机上，画面和文案之间会
+ * 空出两百多像素。小屏放不下时 flex-shrink 会让它先缩。
+ */
+.tour-art {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 340px;
+  height: 44vh;
+  max-height: 300px;
+  flex: 0 1 auto;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  animation: tour-art-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.tour-copy {
+  width: 100%;
+  padding: 0.5rem 1.5rem 0;
+  text-align: center;
+  animation: tour-art-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.tour-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1875rem 0.5625rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tour-kind--new {
+  background-color: rgb(var(--qf-moss) / 0.12);
+  color: rgb(var(--qf-moss));
+}
+.tour-kind--fix {
+  background-color: rgb(var(--qf-cinnabar) / 0.12);
+  color: rgb(var(--qf-cinnabar));
+}
+.tour-kind--tune {
+  background-color: rgba(61, 125, 255, 0.12);
+  color: #3d7dff;
+}
+.tour-kind--info {
+  background-color: rgb(var(--qf-faint));
+  color: rgb(var(--qf-muted));
+}
+
+.tour-copy h2 {
+  margin-top: 0.375rem;
+  color: rgb(var(--qf-ink));
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+.tour-copy p {
+  margin-top: 0.375rem;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  color: rgb(var(--qf-muted));
+  font-size: 0.78125rem;
+  line-height: 1.7;
+  scrollbar-width: thin;
+}
+
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem 1.125rem;
+}
+
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border-radius: 999px;
+  background-color: rgb(var(--qf-pale));
+  transition: width 0.24s ease, background-color 0.24s ease;
+}
+.tour-dot--on {
+  width: 18px;
+  background-color: rgb(var(--qf-moss));
+}
+
+.tour-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background-color: rgb(var(--qf-moss));
+  color: #fff;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  transition: opacity 0.2s;
+}
+.tour-next:active {
+  opacity: 0.82;
+}
+
+/* ── 画面一：整页周课表 ───────────────────────────────────────────────── */
+
+.tour-week {
+  position: relative;
+  width: min(100%, 330px);
+  padding: 0.5rem;
+  overflow: hidden;
+  border-radius: 18px;
+  background-color: #fff;
+  box-shadow: 0 14px 34px rgba(16, 42, 36, 0.14);
+  animation: tour-float-in 0.55s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.tour-week__head,
+.tour-week__row {
+  display: grid;
+  grid-template-columns: 2.25rem repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.tour-week__head {
+  margin-bottom: 2px;
+}
+.tour-week__corner {
+  align-self: end;
+  padding-bottom: 2px;
+  text-align: center;
+  font-size: 0.5rem;
+  color: rgb(var(--qf-pale));
+}
+.tour-week__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.5rem;
+  font-style: normal;
+  color: rgb(var(--qf-muted));
+}
+.tour-week__day i {
+  font-style: normal;
+}
+.tour-week__day b {
+  display: flex;
+  width: 1rem;
+  height: 1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: rgb(var(--qf-ink));
+  font-size: 0.5625rem;
+  font-variant-numeric: tabular-nums;
+}
+.tour-week__day.is-today b {
+  background-color: rgb(var(--qf-moss));
+  color: #fff;
+}
+
+.tour-week__row {
+  margin-top: 3px;
+}
+.tour-week__time {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 2px;
+  font-size: 0.4375rem;
+  color: rgb(var(--qf-pale));
+  font-variant-numeric: tabular-nums;
+}
+.tour-week__cell {
+  position: relative;
+  min-height: 1.5rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: rgb(var(--qf-faint) / 0.35);
+}
+.tour-week__cell.is-today {
+  background-color: rgb(var(--qf-moss) / 0.08);
+}
+.tour-week__block {
+  position: absolute;
+  inset: 1px;
+  border-radius: 5px;
+  box-shadow: 0 2px 5px rgba(16, 42, 36, 0.14);
+  animation: tour-block-in var(--tour-cycle) cubic-bezier(0.32, 0.72, 0, 1) infinite both;
+}
+.tour-week__block--blue {
+  background: linear-gradient(155deg, #3d7dff, #2f5fd0);
+}
+.tour-week__block--green {
+  background: linear-gradient(155deg, #4fb58a, #2f8a66);
+}
+.tour-week__block--purple {
+  background: linear-gradient(155deg, #8b6cff, #6a4bd6);
+}
+.tour-week__block--orange {
+  background: linear-gradient(155deg, #d08a4a, #a8682f);
+}
+.tour-week__hint {
+  display: block;
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.5625rem;
+  color: rgb(var(--qf-muted));
+}
+
+/* ── 画面二：长按打卡 ─────────────────────────────────────────────────── */
+
+.tour-press {
+  position: relative;
+  width: 236px;
+  height: 168px;
+}
+
+.tour-press__card {
+  position: absolute;
+  inset: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #3d7dff, #2f5fd0);
+  box-shadow: 0 14px 32px rgba(47, 95, 208, 0.3);
+  color: #fff;
+  animation: tour-press-card var(--tour-cycle) ease-in-out infinite;
+}
+.tour-press__tag {
+  align-self: flex-start;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.2);
+  font-size: 0.5625rem;
+  font-variant-numeric: tabular-nums;
+}
+.tour-press__card strong {
+  margin-top: 0.125rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.tour-press__sub {
+  font-size: 0.625rem;
+  opacity: 0.78;
+}
+.tour-press__hint {
+  margin-top: auto;
+  padding-right: 3.5rem;
+  font-size: 0.625rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+/* 按住时从指下散开的水波 */
+.tour-press__ripple {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.28);
+  opacity: 0;
+  animation: tour-ripple var(--tour-cycle) ease-out infinite;
+}
+
+/* 右下角的进度环。短按 → 长按 500ms 填满 → 出现对勾 */
+.tour-press__tap {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 64px;
+  height: 64px;
+}
+.tour-press__ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.tour-press__ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 4;
+}
+.tour-press__ring-fill {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  /* 2πr，r = 26 */
+  stroke-dasharray: 163.4;
+  stroke-dashoffset: 163.4;
+  animation: tour-ring var(--tour-cycle) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.tour-press__done {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background-color: #fff;
+  color: #2f8a66;
+  box-shadow: 0 4px 12px rgba(20, 50, 40, 0.18);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+  animation: tour-done var(--tour-cycle) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+/* ── 画面三：课程色块 ─────────────────────────────────────────────────── */
+
+.tour-palette {
+  display: flex;
+  width: min(100%, 260px);
+  flex-direction: column;
+  align-items: center;
+  gap: 1.125rem;
+}
+
+.tour-palette__preview {
+  position: relative;
+  width: 190px;
+  height: 108px;
+}
+.tour-palette__card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  color: #fff;
+  opacity: 0;
+  box-shadow: 0 12px 26px rgba(16, 42, 36, 0.16);
+  animation: tour-palette-card var(--tour-cycle) ease-in-out infinite;
+}
+.tour-palette__card:nth-child(1) {
+  animation-delay: 0s;
+}
+.tour-palette__card:nth-child(2) {
+  animation-delay: 1.15s;
+}
+.tour-palette__card:nth-child(3) {
+  animation-delay: 2.3s;
+}
+.tour-palette__card:nth-child(4) {
+  animation-delay: 3.45s;
+}
+.tour-palette__card--blue {
+  background: linear-gradient(155deg, #3d7dff, #2f5fd0);
+}
+.tour-palette__card--green {
+  background: linear-gradient(155deg, #4fb58a, #2f8a66);
+}
+.tour-palette__card--purple {
+  background: linear-gradient(155deg, #8b6cff, #6a4bd6);
+}
+.tour-palette__card--orange {
+  background: linear-gradient(155deg, #d08a4a, #a8682f);
+}
+.tour-palette__card i {
+  display: block;
+  width: 42%;
+  height: 0.375rem;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.45);
+}
+.tour-palette__card b {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.tour-palette__card em {
+  font-size: 0.5625rem;
+  font-style: normal;
+  opacity: 0.78;
+}
+
+.tour-palette__swatches {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 999px;
+  background-color: rgb(var(--qf-faint) / 0.7);
+}
+.tour-palette__swatch {
+  position: relative;
+  display: flex;
+  width: 1.6rem;
+  height: 1.6rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+.tour-palette__swatch em {
+  font-size: 0.5rem;
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+}
+.tour-palette__swatch--blue {
+  background: linear-gradient(155deg, #3d7dff, #2f5fd0);
+}
+.tour-palette__swatch--green {
+  background: linear-gradient(155deg, #4fb58a, #2f8a66);
+}
+.tour-palette__swatch--purple {
+  background: linear-gradient(155deg, #8b6cff, #6a4bd6);
+}
+.tour-palette__swatch--orange {
+  background: linear-gradient(155deg, #d08a4a, #a8682f);
+}
+.tour-palette__swatch::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--qf-ink) / 0.55);
+  opacity: 0;
+  animation: tour-palette-ring var(--tour-cycle) ease infinite;
+}
+.tour-palette__swatch:nth-child(1)::after {
+  animation-delay: 0s;
+}
+.tour-palette__swatch:nth-child(2)::after {
+  animation-delay: 1.15s;
+}
+.tour-palette__swatch:nth-child(3)::after {
+  animation-delay: 2.3s;
+}
+.tour-palette__swatch:nth-child(4)::after {
+  animation-delay: 3.45s;
+}
+
+/* ── 画面四：通用「一条更新」───────────────────────────────────────────── */
+
+.tour-note {
+  position: relative;
+  display: flex;
+  width: 220px;
+  height: 180px;
+  align-items: center;
+  justify-content: center;
+}
+.tour-note__halo {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgb(var(--qf-moss) / 0.22), transparent 68%);
+  animation: tour-halo var(--tour-cycle) ease-in-out infinite;
+}
+.tour-note__core {
+  position: relative;
+  display: flex;
+  width: 4.25rem;
+  height: 4.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1.35rem;
+  background: linear-gradient(150deg, #4fb58a, #2f8a66);
+  color: #fff;
+  box-shadow: 0 14px 30px rgba(47, 138, 102, 0.3);
+  animation: tour-core var(--tour-cycle) cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+.tour-note--fix .tour-note__halo {
+  background: radial-gradient(circle, rgb(var(--qf-cinnabar) / 0.2), transparent 68%);
+}
+.tour-note--fix .tour-note__core {
+  background: linear-gradient(150deg, #d08a4a, #a8682f);
+  box-shadow: 0 14px 30px rgba(168, 104, 47, 0.3);
+}
+.tour-note--fix .tour-note__core svg {
+  animation: tour-spin 2.4s linear infinite;
+}
+.tour-note--tune .tour-note__halo {
+  background: radial-gradient(circle, rgba(139, 108, 255, 0.22), transparent 68%);
+}
+.tour-note--tune .tour-note__core {
+  background: linear-gradient(150deg, #8b6cff, #6a4bd6);
+  box-shadow: 0 14px 30px rgba(106, 75, 214, 0.3);
+}
+.tour-note--info .tour-note__halo {
+  background: radial-gradient(circle, rgba(61, 125, 255, 0.22), transparent 68%);
+}
+.tour-note--info .tour-note__core {
+  background: linear-gradient(150deg, #3d7dff, #2f5fd0);
+  box-shadow: 0 14px 30px rgba(47, 95, 208, 0.3);
+}
+
+.tour-note__chip {
+  position: absolute;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background-color: #fff;
+  color: rgb(var(--qf-muted));
+  font-size: 0.625rem;
+  font-weight: 500;
+  box-shadow: 0 6px 16px rgba(16, 42, 36, 0.1);
+  opacity: 0;
+  animation: tour-chip var(--tour-cycle) ease infinite;
+}
+.tour-note__chip--a {
+  top: 26px;
+  left: 0;
+}
+.tour-note__chip--b {
+  right: 0;
+  bottom: 28px;
+  animation-delay: 0.28s;
+}
+
+/* ── keyframes ─────────────────────────────────────────────────────────── */
+
+@keyframes tour-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes tour-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tour-art-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tour-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tour-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* 课表格子一格格填满，停一会儿再整体退掉重来 */
+@keyframes tour-block-in {
+  0%,
+  4% {
+    opacity: 0.15;
+    transform: scale(0.82) translateY(3px);
+  }
+  14%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  96%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.82) translateY(3px);
+  }
+}
+
+/* 卡片被按住时轻微下沉 */
+@keyframes tour-press-card {
+  0%,
+  12% {
+    transform: scale(1);
+  }
+  26%,
+  62% {
+    transform: scale(0.975);
+  }
+  80%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 长按 500ms：进度环从空到满 */
+@keyframes tour-ring {
+  0%,
+  10% {
+    stroke-dashoffset: 163.4;
+    opacity: 0.45;
+  }
+  46% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  62% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes tour-ripple {
+  0%,
+  10% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  22% {
+    opacity: 0.7;
+  }
+  56% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes tour-done {
+  0%,
+  52% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  62%,
+  88% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+/* 四张色卡轮流出现：每张占四分之一周期 */
+@keyframes tour-palette-card {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.98);
+  }
+  5%,
+  22% {
+    opacity: 1;
+    transform: none;
+  }
+  28%,
+  100% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+}
+
+@keyframes tour-palette-ring {
+  0%,
+  3% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  7%,
+  21% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  26%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes tour-halo {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes tour-core {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+  20%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+@keyframes tour-chip {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  24%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes tour-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 前庭功能敏感 / 系统开了「减少动态效果」时不播循环动画，直接停在完成态 */
+@media (prefers-reduced-motion: reduce) {
+  .tour-week__block,
+  .tour-press__card,
+  .tour-press__ripple,
+  .tour-press__ring-fill,
+  .tour-press__done,
+  .tour-palette__swatch::after,
+  .tour-note__halo,
+  .tour-note__core,
+  .tour-note__chip,
+  .tour-note--fix .tour-note__core svg {
+    animation: none !important;
+  }
+
+  .tour-week__block,
+  .tour-note__core,
+  .tour-note__chip {
+    opacity: 1;
+    transform: none;
+  }
+
+  .tour-press__ring-fill {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .tour-press__done {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* 四张色卡叠在一起会糊成一团，只留第一张 */
+  .tour-palette__card {
+    animation: none !important;
+    opacity: 0;
+  }
+  .tour-palette__card:nth-child(1) {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,213 @@
+/*
+ * ────────────────────────────────────────────────────────────────────────────
+ * 清新版（2026-10 大版本）。**只在 <html data-style="fresh"> 下生效**，
+ * 经典版一行都不受影响。
+ *
+ * 三个目标：
+ *
+ *   1. **换配色** —— 纸色更冷、主色从「竹绿」换成更亮一档的青绿，点缀色更荧光。
+ *      只覆盖纸色 / 主色 / 点缀色 / 浅色，**不碰 ink / muted / pale**：
+ *      那三个归 `data-tone`（字体颜色黑 / 绿 / 灰）管，在这里再写一遍会把用户
+ *      自己选的文字色盖掉，而且两者是同一个优先级，谁在后面谁赢 —— 极难排查。
+ *
+ *   2. **去玻璃** —— 液态玻璃是经典版的语言，清新版要的是「实心白卡 + 平铺底色」。
+ *      所以卡片、侧栏、标题栏一律换成不透明的白，背景的宣纸肌理也关掉。
+ *      WebGL 渲染层由 GlassCanvas 那边停掉（见 applyGlx 里的 fresh 判断），
+ *      这里只管 CSS 这一半 —— 两边必须一起，否则会出现「引擎停了、卡片还是半透明」。
+ *
+ *   3. **更年轻** —— 卡片圆角放大到 16px，按钮 / 输入框改成实心白，Tab 栏换成
+ *      实心胶囊（具体造型在 AppShell 的 FreshTabBar 里）。
+ *
+ * ⚠️ 本文件**没有** `@layer`，所以它的规则**天然压过** index.css 里的
+ *    @layer components / utilities。这是有意的（要盖掉 `.card` 的玻璃声明），
+ *    但反过来也意味着选择器必须写窄 —— 一条 `html[data-style='fresh'] .glass`
+ *    会盖掉所有带 .glass 的工具类，别再往宽了写。
+ *
+ * ⚠️ 档位名 `fresh` 在这里、`index.html` 的首屏脚本、`store/useStyleStore.ts`
+ *    三处各有一份，改要一起改。
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+
+html[data-style='fresh'] {
+  /* 主色：青绿 #0C7D6E。比经典版的竹绿 #2F6B57 更亮、更冷，白底上刚好过 4.5:1 */
+  --qf-moss: 12 125 110;
+  /* 纸色：#F6F8F7，一层极浅的冷灰绿。和纯白卡片之间有区分，但不发黄 */
+  --qf-paper: 246 248 247;
+  /* 点缀 / 危险：#E5484D，比朱砂更荧光，也更符合「年轻」这一档的语义 */
+  --qf-cinnabar: 229 72 77;
+  /* 分隔线与浅底：跟着冷色调走，别留经典版那套米黄 */
+  --qf-faint: 232 238 236;
+  --qf-line: 222 230 227;
+}
+
+/*
+ * 背景。经典版的 body 上叠了宣纸肌理（两层 radial），清新版要「干净」。
+ * 注意只摘 background-image，**不动** `.bg-photo` 那一层 —— 自定义壁纸是用户的
+ * 选择，两个风格都该照常生效。
+ */
+html[data-style='fresh'] body {
+  background-image: none;
+}
+
+/*
+ * 卡片。实心白 + 一圈极淡的边 + 一层短阴影。
+ * 阴影刻意做得比经典版**更收**（0 1px 2px + 0 4px 12px）：大而软的投影是
+ * 玻璃卡片用来「浮起来」的，平铺白卡不需要那么重，重了反而像旧版 Windows。
+ */
+html[data-style='fresh'] .card,
+html[data-style='fresh'] .glass {
+  background-color: #fff;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: rgb(var(--qf-line));
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(16, 42, 36, 0.04),
+    0 4px 16px rgba(16, 42, 36, 0.05);
+  transition: none;
+}
+
+/*
+ * 导航层（桌面侧栏）。原来那层纸色玻璃会让文字跟着背景一起「飘」，清新版要实心。
+ * 边框必须一起换 —— 侧栏用的是 `border-r border-line/70` 工具类，颜色变量变了
+ * 它自己会跟，这里只补底色和去掉模糊。
+ */
+html[data-style='fresh'] .glass-bar {
+  background-color: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* 顶部标题栏同理。它底下也会滚过内容，实心白 + 一条细边已经足够分层 */
+html[data-style='fresh'] .glass-header {
+  background-color: rgba(246, 248, 247, 0.92);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  backdrop-filter: blur(8px) saturate(1.2);
+  box-shadow: none;
+}
+
+/* 按钮 / 输入框：半透明的白在纯白卡片上会「消失」，改成实心 */
+html[data-style='fresh'] .btn-ghost {
+  background-color: #fff;
+  border-color: rgb(var(--qf-line));
+}
+html[data-style='fresh'] .btn-ghost:hover {
+  background-color: rgb(var(--qf-faint));
+}
+html[data-style='fresh'] .field {
+  background-color: #fff;
+}
+
+/* 分隔线统一用新线色（经典版有几处写死了 line/70，变量已经带过去，这里只兜底） */
+html[data-style='fresh'] .card,
+html[data-style='fresh'] .glass-bar {
+  border-color: rgb(var(--qf-line));
+}
+
+/*
+ * ── 清新版底部 Tab 栏 ──────────────────────────────────────────────────────
+ *
+ * 造型：**实心白胶囊 + 选中格里的「两边半圆的长方形」**（stadium）。
+ * 和经典版是两套不同的材质 —— 那边是玻璃胶囊上一块半透明白，这边是白底上
+ * 一块主色淡染，没有任何透明 / 模糊。形状两边已经统一成同一个 stadium。
+ *
+ * ⚠️ 指示块的宽高比是有讲究的：**宽必须大于高**，否则 `border-radius: 999px`
+ *    会把左右两端圆成比半圆更「尖」的形状（竖直胶囊）。目前在 4~5 格、
+ *    最窄 320px 的屏幕上宽度仍在 60px 以上，高度 52px，是标准的 stadium。
+ *    以后往导航表里加项，要重新量一遍这个比例。
+ */
+.fresh-tabs {
+  position: relative;
+  display: flex;
+  height: 4.25rem;
+  padding: 0 0.375rem;
+  border: 1px solid rgb(var(--qf-line));
+  border-radius: 999px;
+  background-color: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 42, 36, 0.05),
+    0 10px 30px rgba(16, 42, 36, 0.09);
+}
+
+.fresh-tabs__thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /*
+   * ⚠️ 百分比要扣掉胶囊左右各 6px 的内边距（0.375rem × 2 = 0.75rem）：
+   *    绝对定位元素的百分比是按**内边距盒**算的，不和 flex 子项的内容区对齐。
+   *    不扣的话指示块整体会偏右约 4px，四格时肉眼能看出来。
+   */
+  width: calc((100% - 0.75rem) / var(--tab-count, 4) - 0.75rem);
+  height: 3.25rem;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background-color: rgb(var(--qf-moss) / 0.11);
+  /* 曲线和经典版指示条同一档，两个风格来回切时手感一致 */
+  transition: left 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+/*
+ * 未选中文字的对比度。经典版靠 `html[data-glass] … .text-pale` 那条修正，
+ * 清新版没有玻璃，`text-pale` 在纯白上只有 2:1 左右 —— 这里直接指定 muted。
+ * 用 `:where()` 把优先级压到 0，让页面自己写的颜色类仍然能盖掉它。
+ */
+html[data-style='fresh'] .fresh-tabs :where(.text-pale) {
+  color: rgb(var(--qf-muted));
+}
+
+/*
+ * ── 半透明表面统一成实心 ──────────────────────────────────────────────────
+ *
+ * 清新版允许用户继续用自定义壁纸（`.bg-photo` 在两个风格里都生效，见上面那段
+ * 说明）。但壁纸是一张**照片**：半透明的白条、日期格叠在上面会糊成一块灰，
+ * 和旁边的实心白卡完全不是一套语言 —— 最显眼的就是课表页「周次切换 + 视图切换」
+ * 那一条，以及下面七格日期条。
+ *
+ * 这里按**实际用到的透明度档位**逐个列出来，不用 `[class*='bg-white/']`：
+ * 那种写法会把将来新加的档位一起吞掉，而且属性选择器读不出「这是实心还是半透明」
+ * 的意图。列出来的每一档都对应源码里真实存在的类名。
+ *
+ * ⚠️ 工具类在 @layer utilities 里，本文件没有 @layer —— 所以这里**不用**靠
+ *    `!important` 也能盖住（这正是本文件开头说的那条规则）。
+ * ⚠️ hover 档单独写：悬停时再变回纯白，用户就完全看不到反馈了，改成浅底色。
+ */
+html[data-style='fresh'] .bg-white\/40,
+html[data-style='fresh'] .bg-white\/50,
+html[data-style='fresh'] .bg-white\/60,
+html[data-style='fresh'] .bg-white\/70,
+html[data-style='fresh'] .bg-white\/75,
+html[data-style='fresh'] .bg-white\/80,
+html[data-style='fresh'] .bg-white\/85,
+html[data-style='fresh'] .bg-white\/90 {
+  background-color: #fff;
+}
+
+html[data-style='fresh'] .hover\:bg-white\/70:hover,
+html[data-style='fresh'] .hover\:bg-white\/75:hover,
+html[data-style='fresh'] .hover\:bg-white\/80:hover {
+  background-color: rgb(var(--qf-faint));
+}
+
+/* 纸色的半透明底同理。`/95` 是导入页那条吸底工具条 */
+html[data-style='fresh'] .bg-paper\/40,
+html[data-style='fresh'] .bg-paper\/50,
+html[data-style='fresh'] .bg-paper\/60,
+html[data-style='fresh'] .bg-paper\/70,
+html[data-style='fresh'] .bg-paper\/95 {
+  background-color: rgb(var(--qf-paper));
+}
+
+/*
+ * 切换风格时的「粒子消逝」画布（utils/dissolve.ts 创建的）。
+ * 盖在整站之上、Toast（z-60）之上，但不吃事件。
+ */
+.qf-dissolve {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}

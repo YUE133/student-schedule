@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  明文 HTTP 白名单。
+
+  后端还是 http://your-server.example.com:8082（没有 HTTPS），而 Android 9 以上默认**禁止明文**，
+  不配这一段，App 里所有接口请求都会直接失败。
+
+  这里**没有**用 `android:usesCleartextTraffic="true"` —— 那是一刀切，
+  等于对所有域名放开明文。这份配置只放行这一个 IP，其余仍然禁止。
+  后端上了 HTTPS 之后，把这个文件删掉、同时摘掉 AndroidManifest 上的
+  android:networkSecurityConfig 即可，不用改别的。
+
+  ⚠️ 这一层管的是**操作系统**放不放行。页面本身跑在 https://localhost 上，
+     对 http:// 的接口请求还额外撞上「跨域 + 混合内容」两道 WebView 的墙 ——
+     那两道由 CapacitorHttp 走原生请求绕开，见 src/api/http.ts 顶部说明。
+     两件事是独立的，缺任何一个都登不上。
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- 不加 includeSubdomains：这是一台裸 IP 的机器，没有子域 -->
+        <domain includeSubdomains="false">your-server.example.com</domain>
+    </domain-config>
+</network-security-config>

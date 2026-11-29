@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标（mipmap-anydpi-v26/ic_launcher.xml）的**背景层**颜色。
+
+  前景层放的是整张「万维」图（自带同色系深蓝紫渐变、没有透明通道），会把这一层
+  完全盖住，所以这个值其实看不见 —— 但万一哪天换了一张带透明通道的前景，兜底的就是它，
+  因此仍然填成图标的底色而不是模板原来的白色（白底会剪影出一个突兀的白方块）。
+-->
+<resources>
+    <color name="ic_launcher_background">#02071B</color>
+</resources>

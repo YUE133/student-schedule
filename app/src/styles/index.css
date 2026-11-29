@@ -1,0 +1,1039 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /*
+   * ────────────────────────────────────────────────────────────────────────
+   * 全站配色变量的默认值。
+   *
+   * ⚠️ 这 8 个三元组是 tailwind.config.js 里那 8 个颜色的**唯一实体** ——
+   *    那边的 `ink: 'rgb(var(--qf-ink) / <alpha-value>)'` 只是个引用。
+   *    改色号改这里，别去改 config（那边改了不生效，值不在这儿的话整站变透明）。
+   * ⚠️ 必须是「R G B」三个空格的数，不是 #hex、也不是 rgb(...)。
+   *    带透明度的类（bg-moss/10）靠的正是这个形式。
+   * ⚠️ 下面 data-tone 那三档覆盖的就是 ink / muted / pale ——
+   *    「字体颜色（黑 / 绿 / 灰）」要动的是文字色，不动纸色和主色。
+   * ────────────────────────────────────────────────────────────────────────
+   */
+  :root {
+    --qf-paper: 247 245 239;
+    --qf-ink: 30 43 39;
+    --qf-moss: 47 107 87;
+    --qf-cinnabar: 181 67 47;
+    --qf-muted: 124 135 127;
+    --qf-pale: 191 197 190;
+    --qf-faint: 233 228 216;
+    --qf-line: 216 210 196;
+  }
+
+  /*
+   * 文字颜色的三档。用户可选的「黑 / 绿 / 灰」指的是**正文文字**：
+   * 换的是 ink（主文字）、muted（次要）、pale（更浅）三个值，纸色与主色不动。
+   *
+   * ⚠️ muted / pale 必须跟着 ink 一起换。只换 ink 的话，选「黑」会得到
+   *    「纯黑正文 + 偏绿的小字」，两截色调对不上，看着像没选成功。
+   * ⚠️ 阶调关系（ink 最深、muted 次之、pale 最浅）三档都要保住 ——
+   *    pale 一旦深过 muted，全站「浅色提示文字」和「次要文字」的层级就反了。
+   */
+  html[data-tone='green'] {
+    --qf-ink: 30 43 39;
+    --qf-muted: 124 135 127;
+    --qf-pale: 191 197 190;
+  }
+  html[data-tone='black'] {
+    --qf-ink: 20 20 22;
+    --qf-muted: 108 108 112;
+    --qf-pale: 178 178 182;
+  }
+  html[data-tone='gray'] {
+    --qf-ink: 60 66 64;
+    --qf-muted: 132 138 136;
+    --qf-pale: 196 200 198;
+  }
+
+  /*
+   * 字号档。改的是**根字号**，而全站的字号都写在 rem 里（见文件末尾
+   * 「字号为什么用 rem」那段说明），所以这一条下去整站文字一起变。
+   *
+   * ⚠️ 根字号也会带动 Tailwind 的间距类（p-4 = 1rem 等）—— 这是**故意的**：
+   *    只放大文字而不放大间距，卡片里的字会挤成一团。代价是这一档等同于
+   *    「整体缩放」，和浏览器缩放一个性质，所以幅度必须小（默认 16，上下各一档
+   *    只走 ±9%）。再大，固定 px 的容器（登录卡 max-w-[380px]、侧栏 w-[220px]）
+   *    就要溢出。
+   * ⚠️ 三档的名字在本文件、index.html 的首屏脚本、store/useTypeStore.ts
+   *    各有一份，改要一起改（同 data-glass / data-bg 的约定）。
+   */
+  /*
+   * ⚠️ 写死 16px，**不是** `font-size: 100%`。
+   *    100% 会继承浏览器的默认字号 —— 用户在浏览器里调过「大字体」的话，
+   *    全站会以一个我们没量过的基准放大，固定 px 的容器（侧栏 w-[220px]、
+   *    登录卡 max-w-[380px]）当场溢出。本站自己给了字号档，基准就该由本站定。
+   */
+  html {
+    font-size: 16px;
+  }
+  html[data-size='sm'] {
+    font-size: 15px;
+  }
+  html[data-size='lg'] {
+    font-size: 17.5px;
+  }
+
+  /*
+   * 字重档。
+   *
+   * ⚠️ 只设**基准字重**（body 上这一个），不去覆盖带 `font-medium` /
+   *    `font-bold` 的元素 —— 那些是刻意的层级（标题、按钮、强调），
+   *    全站加粗会把层级抹平，看起来像字体坏了而不是「变粗了」。
+   *    所以这一档的效果是「正文整体变粗一档，强调部分不变」。
+   * ⚠️ 不用 300（细）：中文没有真正的 Light 字重时浏览器会**合成**细体，
+   *    描边发虚、高分屏上很难看。往下只到 400。
+   */
+  html {
+    --qf-weight: 400;
+  }
+  html[data-weight='medium'] {
+    --qf-weight: 500;
+  }
+  html[data-weight='bold'] {
+    --qf-weight: 600;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-weight: var(--qf-weight);
+    /*
+     * 宣纸底色上的一层极淡的肌理，避免大面积纯色发闷。
+     * ⚠️ 这层现在**不只是装饰**：卡片和标题栏的 backdrop-filter 糊的就是它。
+     *    原来的 3.5% / 2.5% 淡到 blur 前后肉眼无差别 —— 玻璃后面空无一物，
+     *    「实时模糊」就成了白烧 GPU。调到 6% / 4.5% 才看得出糊的是东西。
+     *    （再浓就不像宣纸了，0.08 是上限。）
+     * 副色用 rgba(..., 0) 而不是 transparent：老内核在非预乘空间里插值，
+     * 绿 → transparent（即 rgba(0,0,0,0)）会在中途发灰，纸上会显出一圈脏边。
+     */
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(47, 107, 87, 0.06), rgba(47, 107, 87, 0) 42%),
+      radial-gradient(circle at 84% 78%, rgba(181, 67, 47, 0.045), rgba(181, 67, 47, 0) 46%);
+    background-attachment: fixed;
+  }
+  /*
+   * ⚠️ 移动端必须把 fixed 关掉。
+   * background-attachment: fixed 本身就是合成器上的一条独立通道；它和同屏的
+   * backdrop-filter 叠一起时，安卓 Chromium 会退化成**每帧全屏重绘**。
+   * 底部 TabBar 是常驻的，等于整页滚动期间背景一直在重画。
+   * 桌面端（≥1200px）不关：大屏上固定背景是观感的一部分，桌面 GPU 也扛得住。
+   */
+  @media (max-width: 1199.98px) {
+    body {
+      background-attachment: scroll;
+    }
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    /* 走变量：分隔线换色时滚动条跟着走，不留一个手写的旧色号 */
+    background: rgb(var(--qf-line));
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::selection {
+    background: rgb(var(--qf-moss) / 0.16);
+  }
+}
+
+@layer components {
+  /*
+   * 撑满一屏。**别直接写 min-h-screen** —— Tailwind 的 min-h-screen 就是 100vh，
+   * 而移动端的 100vh 取的是「浏览器工具栏收起后」那个最大的高度，比实际能看见的
+   * 区域高出一截。后果有两个：短页面凭空多出一段可滚动区（能被拖上去，看着像整页
+   * 上移），工具栏一收一放高度突变、整页跟着跳。
+   * dvh 跟着可见区域实时变，认不出 dvh 的老浏览器自动退回上一行的 100vh。
+   */
+  .min-h-app {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /*
+   * 顶部安全区（状态栏 / 刘海）。
+   *
+   * ⚠️ **只有安卓 App 需要这段，对网页版是彻底的空操作**：网页版里
+   *    `--safe-area-inset-top` 没被定义、桌面浏览器的 `env(safe-area-inset-top)`
+   *    也是 0，整条规则算出来就是 `padding-top: 0`，一个像素都不动。
+   *
+   * 为什么非有不可：targetSdk 36 在 Android 15+ 上是**强制边到边**的，内容会一直铺到
+   * 状态栏底下。Capacitor 8 的 SystemBars 插件这时不给 WebView 加内边距，改为把四个值
+   * 作为 CSS 变量注进来（`--safe-area-inset-*`），等于让页面自己让位 ——
+   * 它只在 `viewport-fit=cover` 时才这么做，而 index.html 里正好有。
+   * 不让位的话，「我的课表」那行标题会被状态栏盖掉半行。
+   *
+   * 写成 `var()` 套 `env()` 是因为两个来源都存在：
+   *   安卓（WebView 够新）→ 插件注入的变量；
+   *   iOS Safari 等 → 原生 env()；
+   *   都没有 → 兜底 0px。
+   *
+   * ⚠️ 别图省事改成给 `body` 加内边距：`body` 一动，视口固定层（WebGL 画布、底部 Tab）
+   *    和 `background-attachment` 的参照系全跟着挪，等于拿整页布局去换这一行。
+   *
+   * ⚠️ 这两条是 components 层，**页面自己写的 `pt-*` / `py-*` 工具类会盖掉它**
+   *    —— 那是对的：作者显式写死的间距优先，这里只负责「没人管的时候别被状态栏切掉」。
+   */
+  .app-shell,
+  .min-h-app {
+    padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  }
+
+  /*
+   * 卡片底座。`.card` 是全局类，改这一处全站四十多张卡一起生效。
+   *
+   * ⚠️ 原来写在这里的 `bg-white/65` 和 `shadow-card` 都挪进了下面的玻璃声明，
+   *    不是删掉了 —— 它们出自 utilities 层，**层级高于本层**，留着会把变量控制的
+   *    tint 和边缘亮线整个盖掉（表现就是「切档没反应」）。别顺手加回来。
+   */
+  .card {
+    @apply rounded-card border border-line/70;
+  }
+
+  /*
+   * 液态玻璃本体（参照 vivo OriginOS 7）。`.card` 与那几张**手写的**卡片
+   * （课程行 CourseItem / 影集格子 / 空状态 EmptyState）共用同一段，
+   * 免得两处各写一份、日后改一处漏一处。
+   *
+   * 所有可调参数都是 CSS 变量，切档只改 <html data-glass="…">，不重渲染任何组件
+   * （三档定义在文件末尾）。高光位置 --mx / --my 由 utils/glass.ts 实时写入。
+   *
+   * ⚠️ backdrop-filter 会创建**绝对定位后代的包含块**，也会像 .animate-rise 的
+   *    transform 那样影响 fixed 定位。所以只加在**叶子节点**上，**绝不能**加在
+   *    .animate-rise / AppShell 根 div / main 上 —— 那会把已经用 portal 修好的
+   *    移动端抽屉 bug 请回来（见 .animate-rise 上方那段血泪注释）。
+   * ⚠️ -webkit- 前缀不能省：iOS Safari 到 16.x 仍只认 -webkit-backdrop-filter。
+   */
+  .card,
+  .glass {
+    /*
+     * ⚠️ 底色和光斑**必须分两条属性**写：background-color 负责底色（它会被
+     *    utilities 层的 `bg-moss/[.04]` 之类语义色盖掉，那是**有意**的 —— 全站几处
+     *    彩色卡片要保持自己的颜色），background-image 负责光斑（没有 utility 会来抢）。
+     *    合成一条 background 简写的话，只要光斑那层在旧内核上解析失败，整条声明
+     *    作废 → **卡片连底色都没了**。拆开写，最坏也只是「没有光斑」。
+     *    （副色用 rgba(255,255,255,0) 而不是 transparent 也是同理：老内核在非预乘
+     *      空间里插值，白 → transparent 会在中途泛灰。）
+     */
+    background-color: var(--glass-tint);
+    background-image: radial-gradient(
+      180px circle at var(--mx, 50%) var(--my, 0%),
+      rgba(255, 255, 255, calc(var(--glass-light) * var(--lit, 0))),
+      rgba(255, 255, 255, 0) 70%
+    );
+    background-repeat: no-repeat;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    /*
+     * 玻璃的「棱」是受光面，上亮下暗 —— 单色 border 做不出这个渐变，
+     * 所以走 inset box-shadow；外框仍然由 border-line/70 提供。
+     * 末尾那条 0 1px 3px 就是原来的 shadow-card 值。
+     */
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge-top),
+      inset 0 -1px 0 var(--glass-edge-bottom),
+      0 1px 3px rgba(30, 43, 39, 0.05);
+    /*
+     * 只给 --lit 加过渡（亮起 / 熄灭），跟手移动本身不需要过渡。
+     * ⚠️ --lit 必须先用 @property 注册成 <number> 才可插值，见文件末尾。
+     *    老内核整条忽略 @property，这里退化成瞬时亮灭，不影响功能。
+     * ⚠️ 元素上若另有 Tailwind 的 `transition` 类，会盖掉这行（utilities 层更高）
+     *    —— 只损失淡入淡出，高光照常工作。
+     */
+    transition: --lit 0.4s ease;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium
+           transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply btn bg-moss text-white hover:bg-moss/90;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-white/60 text-ink hover:bg-white;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-full px-2 py-[3px] text-[0.6875rem] leading-none;
+  }
+  .field {
+    @apply w-full rounded-lg border border-line bg-white/70 px-3 py-2 text-sm
+           outline-none transition placeholder:text-pale focus:border-moss/60
+           focus:ring-2 focus:ring-moss/10;
+  }
+  .label {
+    @apply mb-1.5 block text-[0.78125rem] font-medium text-muted;
+  }
+
+  /*
+   * 底部 Tab 栏 / 顶部标题栏：**纸色**调玻璃（卡片用的是白色调，两者不是一回事）。
+   * TabBar 是全场唯一真正「内容从底下穿过」的地方，玻璃在这儿最实在。
+   */
+  .glass-bar {
+    background-color: var(--glass-bar-tint);
+    /*
+     * 导航层用的是**另一档 blur**（--glass-blur-bar），比卡片大。
+     * 因为只有它底下真的「有东西穿过」；卡片底下是纯纸色，模糊多大都一样，
+     * 给大值只是白烧 GPU（见上面 .card 那段）。
+     */
+    -webkit-backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+    /*
+     * 和卡片一样补上「上亮下暗」两条棱。GLX 打开后卡片那对棱由 canvas 的菲涅尔
+     * 项负责，导航层没有 canvas，只能靠这两条 inset 把受光感补齐，否则两种玻璃
+     * 放在同一屏里会像两个不同年代做的。
+     */
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge-top),
+      inset 0 -1px 0 var(--glass-edge-bottom);
+  }
+
+  /*
+   * 移动端底部 Tab 栏：**悬浮胶囊 + 一块会滑动的指示条**。
+   *
+   * 形状还是「两端半圆」（`border-radius: 999px`，半径 = 栏高一半），左右离屏幕边
+   * 12px、底边浮在安全区之上 —— 那部分由 JSX 的 `max-w-md` + `px-3` 决定。
+   *
+   * ── 选中指示器在这套结构里是两块 ──
+   *
+   *   .tab-capsule        定位容器。**自己一点玻璃都没有**
+   *     ::before          整条胶囊的玻璃（底色 + 模糊 + 两条内棱）
+   *     .tab-drop         选中指示条：**两边是半圆的长方形**（stadium）
+   *     四个 NavLink       内容，压在最上面
+   *
+   * ⚠️ 2026-10 大版本改过一次造型：原来是「玻璃上挖一个圆洞」（水珠），
+   *    和清新版的胶囊指示器是两套语言。现在两套风格统一成**同一个形状** ——
+   *    宽大于高的 stadium，只是材质不同：经典版是半透明白，清新版是主色淡染。
+   *    洞那一套（mask + 高光边）删掉了，别照旧注释去改 mask。
+   *
+   * ⚠️ 玻璃仍然必须留在 ::before 上：`backdrop-filter` 落在元素上会把整个元素
+   *    范围都糊掉，而指示条要压在玻璃上面。所以 TabBar 上**不能再挂 `.glass-bar`**。
+   *
+   * ⚠️ 宽度用 `--tab-count` 算，**不要**写死：原生壳四个 Tab、网页版七个，
+   *    写死 2.25rem 的话七格那条会变成竖着的胶囊。高度由 top/bottom 内缩决定，
+   *    所以宽永远大于高（最窄的七格也有 46×40 左右），stadium 才成立。
+   *
+   * ⚠️ 外阴影只能写在这儿，不能用 Tailwind 的 `shadow-*` 工具类：
+   *    utilities 层那份 `box-shadow` 会把两条 inset 亮线整个**替换**掉。
+   */
+  .tab-capsule {
+    position: relative;
+    /* 立一个层叠上下文，否则下面那个 z-index:-1 的 ::before 会掉到页面背景底下 */
+    z-index: 0;
+    border-radius: 999px;
+    box-shadow: 0 6px 22px rgba(30, 43, 39, 0.11);
+    /* 格子数。由 JSX 写进来（tabs.length），下面指示条的宽度读它 */
+    --tab-count: 4;
+    /* 指示条中心的横向位置，由 JSX 按「第几格 / 共几格」算好写进来 */
+    --drop-x: 50%;
+    /*
+     * 指示条滑动。能过渡是因为 --drop-x 被注册成了 <percentage>（见文件里
+     * @property 那一段）。曲线是「起步快、收尾慢」的定格感，照 OriginOS 的动效调。
+     */
+    transition: --drop-x 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .tab-capsule::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: var(--glass-bar-tint);
+    -webkit-backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+    box-shadow:
+      inset 0 1px 0 var(--glass-edge-top),
+      inset 0 -1px 0 var(--glass-edge-bottom);
+  }
+
+  /*
+   * 选中指示条。几何上就是一个**两边是半圆的长方形**：
+   *   - 宽度 = 一格的宽度再收 4px（左右各 2px），`--tab-count` 跟着 Tab 数走
+   *   - 高度 = 栏高上下各缩 8px；`border-radius: 999px` 在宽 > 高时自动收成
+   *     左右两个半圆，中间是直边 —— 不需要额外算半径
+   *   - 半透明白 + 内侧高光，压在玻璃上像一块被抛光的亚克力；不用实色，
+   *     否则在壁纸 / 深色背景下会变成一块突兀的补丁
+   */
+  .tab-drop {
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: var(--drop-x);
+    width: calc(100% / var(--tab-count) - 0.25rem);
+    /* 自身宽度的一半，把中心对到 --drop-x 上 */
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.42);
+    z-index: -1;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+      inset 0 1px 1px rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.3),
+      0 1px 2px rgba(30, 43, 39, 0.08);
+  }
+
+  /*
+   * TabBar 未选中态的对比度修正在文件末尾的无层区 —— 它要盖掉 `text-pale`
+   * 这个 utilities 层的类，放在本层是盖不过的（见那边的说明）。
+   */
+
+  /*
+   * 顶部标题栏的玻璃也写在**文件末尾的无层区**：它要盖掉 utilities 层的
+   * `mb-5`（那 20px 是 margin、透明的，滚动时内容会从缝里穿出来）。
+   */
+
+  /*
+   * ── 液态玻璃 · 三档质感（参照 vivo OriginOS 7 的「写实 / 自然 / 柔和」）──
+   *
+   * 档位只改 <html data-glass="…">，这一组变量整组换掉：组件一个都不用重渲染、
+   * 资源一个都不用重载。
+   *
+   * 写实档直接写成 :root 的默认值 —— 首屏那段内联脚本万一没跑起来（JS 被禁、
+   * localStorage 读不到），也有一套完整的值，不会出现「半档」。
+   * ⚠️ 档位名在 index.html 的内联脚本和 store/useGlassStore.ts 里各有一份，
+   *    改要一起改。
+   */
+  :root {
+    /*
+     * ⚠️ blur 有**两个**，别混用：
+     *    --glass-blur     卡片用（小）
+     *    --glass-blur-bar 导航层用（大）
+     * 卡片底下压着的是**纯纸色 + 两层 3~6% 的极淡 radial**，几乎没有高频细节 ——
+     * 对纯色做模糊是恒等变换，边缘也只是软一点。给 18px 和给 10px 肉眼几乎分不出，
+     * 但每张卡都要为此开一块离屏缓冲。一屏十来张卡，省下来的是真金白银的帧率。
+     * 真正需要大 blur 的只有导航层：只有它底下有东西**穿过去**。
+     * （这条是 Plan agent 对着渲染成本算出来的，别凭「玻璃越糊越像玻璃」的直觉调大。）
+     */
+    --glass-blur: 10px;
+    --glass-blur-bar: 18px;
+    --glass-saturate: 1.7;
+    --glass-tint: rgba(255, 255, 255, 0.42);
+    --glass-bar-tint: rgba(247, 245, 239, 0.6);
+    --glass-edge-top: rgba(255, 255, 255, 0.75);
+    --glass-edge-bottom: rgba(255, 255, 255, 0.18);
+    /*
+     * 高光斑点的最大 alpha。**上限是 0.30，不要再往上调。**
+     * 光斑是叠在**卡片内容之上**的白，而卡片正文里的 .text-muted（#7C877F）
+     * 压在写实档的白 42% 玻璃上本来就只有 3.1:1 —— 勉强够 WCAG AA 的 3:1。
+     * 光斑再亮一档，小字就被洗没了（这一点 Plan agent 单独算过）。
+     */
+    --glass-light: 0.28;
+    --glass-solid: rgba(255, 255, 255, 0.92);
+    /* 底栏兜底要接近不透明：不模糊的时候，半透明 = 内容直接从字底下穿过去 */
+    --glass-bar-solid: rgba(247, 245, 239, 0.96);
+  }
+
+  html[data-glass='natural'] {
+    --glass-blur: 8px;
+    --glass-blur-bar: 13px;
+    --glass-saturate: 1.45;
+    --glass-tint: rgba(255, 255, 255, 0.58);
+    --glass-bar-tint: rgba(247, 245, 239, 0.74);
+    --glass-edge-top: rgba(255, 255, 255, 0.62);
+    --glass-edge-bottom: rgba(255, 255, 255, 0.12);
+    --glass-light: 0.2;
+    --glass-solid: rgba(255, 255, 255, 0.93);
+    --glass-bar-solid: rgba(247, 245, 239, 0.97);
+  }
+
+  html[data-glass='soft'] {
+    --glass-blur: 4px;
+    --glass-blur-bar: 8px;
+    --glass-saturate: 1.2;
+    --glass-tint: rgba(255, 255, 255, 0.72);
+    --glass-bar-tint: rgba(247, 245, 239, 0.88);
+    --glass-edge-top: rgba(255, 255, 255, 0.45);
+    --glass-edge-bottom: rgba(255, 255, 255, 0.08);
+    --glass-light: 0; /* 省电档：连跟着手指跑的高光一起关掉 */
+    --glass-solid: rgba(255, 255, 255, 0.94);
+    --glass-bar-solid: rgba(247, 245, 239, 0.97);
+  }
+
+  /*
+   * ── 写实档的边缘折射 ──
+   *
+   * 把 SVG 的 feDisplacementMap 接进 backdrop-filter：卡片背后的内容先被模糊，
+   * 再按一张低频噪声图整体位移，出来就是「玻璃厚薄不均、棱上画面在游动」的观感。
+   * 滤镜本体在 index.html 的 <svg><defs> 里（id="lg-refract"）。
+   *
+   * ⚠️ 这一条是**纯加分项**，单独写一条规则就是为了好降级：浏览器若不认
+   *    backdrop-filter 里的 url()，这条声明会被整条丢弃，上面那条基础模糊照样生效
+   *    —— 最坏情况是「没有折射」，绝不会变成「没有模糊」。
+   * ⚠️ 只在写实档开。它是最重的一档，「自然」「柔和」都不带折射，也就顺带成了
+   *    低端机 / 省电的退路。
+   */
+  html[data-glass='vivid'] .card,
+  html[data-glass='vivid'] .glass {
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+      url(#lg-refract);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) url(#lg-refract);
+  }
+
+  /*
+   * 老内核（微信 X5 横跨好几个门槛）不认 backdrop-filter。
+   * tint 变量本身带 alpha，所以即使完全不支持也还是半透明白 —— 但写实档的 0.42
+   * 在**没有模糊**的情况下文字会糊进背景里，所以这里必须把底色顶实。
+   * 两个前缀都不支持才降级。
+   */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .card,
+    .glass {
+      background: var(--glass-solid);
+    }
+    /*
+     * ⚠️ `.glass-header` 不在这里 —— 它在文件末尾的**无层区**，本层盖不过它。
+     *    那边的降级也跟着写在那儿了，改的时候两边一起看。
+     */
+    .glass-bar {
+      background: var(--glass-bar-solid);
+    }
+    /* TabBar 的玻璃住在 ::before 上（见 .tab-capsule 那一段），降级也得跟着挪 */
+    .tab-capsule::before {
+      background-color: var(--glass-bar-solid);
+    }
+  }
+
+  /* 用户要求减少动态效果时，跟着手指跑的高光也一并停掉（见 utils/glass.ts）。 */
+  @media (prefers-reduced-motion: reduce) {
+    .card,
+    .glass {
+      transition: none;
+    }
+  }
+}
+
+/*
+ * 把 --lit 注册成 <number>。
+ *
+ * **唯一目的是让它能过渡** —— 未注册的自定义属性是「token 序列」、不参与插值，
+ * 高光就只能瞬时的亮 / 灭。
+ * ⚠️ @property 必须在**顶层**，放进 @layer 里会被整条丢掉。
+ * 老内核整条忽略 @property 时，--lit 退化成普通自定义属性、照样能参与 calc()，
+ * 只是失去过渡 —— 降级安全，不需要写 fallback 分支。
+ */
+@property --lit {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/*
+ * 把 --drop-x 注册成 <percentage>，理由和上面 --lit 一模一样：**只为了能过渡**。
+ *
+ * 选中指示条的滑动全靠它 —— 位置变化只有这一个变量在动，`.tab-drop` 的 left
+ * 读它，所以换格时是平滑滑过去，而不是瞬移。
+ *
+ * ⚠️ 同样必须在**顶层**，放进 @layer 里会被整条丢掉。
+ * ⚠️ **`inherits` 必须是 true**：--drop-x 设在 `.tab-capsule` 上，真正读它的是
+ *    **子元素** .tab-drop —— 写成 false 的话它只能拿到 initial-value，表现是
+ *    「指示条永远钉在正中间」，而且不报任何错。
+ *    inherits: true 时子元素继承到的是**每一帧的插值**，所以滑动自动成立。
+ * ⚠️ 老内核整条忽略 @property 时，--drop-x 退化成普通自定义属性：位置照常生效
+ *    （普通自定义属性本来就继承），只是切换时指示条直接跳过去、没有滑动过程。
+ *    降级安全，不用写 fallback 分支。
+ */
+@property --drop-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+
+/* 页面切换的轻微上浮，克制，不做花哨动效 */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/*
+ * ⚠️ **不要给这条动画加 `fill-mode`（尤其是别写 `both`）。**
+ *
+ * 浏览器判定「谁是 `position: fixed` 后代的包含块」，看的是**元素身上有没有 transform
+ * 动画在生效，而不是解析值** —— 也就是说，哪怕动画已经结束、解析值是 `transform: none`，
+ * 只要动画还挂在身上，这个元素就可能一直是包含块。
+ * （Chromium 41344340 / Firefox Bug 1430884 的标题字面就是「即使动画值是 transform:none
+ * 也要成为包含块」。）
+ *
+ * 原先带 `both`，动画永久停在填充态；页面里任何 `fixed inset-0` 的遮罩于是变成
+ * 「铺满页面根 div」而不是视口，手机上表现为抽屉上半截被顶出屏幕。这个坑真发生过。
+ *
+ * ⚠️ **但去掉 `both` 有没有治好它，实测是「没有证明」。** 用无头 Chrome 量过：
+ *    等动画跑完（virtual-time 6s）之后，带 `both` 的祖先和去掉 `both` 的祖先，
+ *    里面的 `fixed inset-0` 量出来**一模一样**（都是那个 div 的 731x300，而视口是 762x484）。
+ *    两种情况都**不是**视口 —— 也就是说这行改动**没能消除稳态的包含块**
+ *    （到底是浏览器行为还是无头模式的测量伪影，没有再查）。所以：
+ *    **别把这行当成防线，更不要因为它就以为可以不 portal。**
+ *
+ * 去掉它是安全的（可以留着）：没有 delay，所以 `from` 帧本来就不在动画前生效；
+ * 动画结束后元素回到自己的样式（opacity 1 / transform none），与 `to` 帧完全一致，
+ * 视觉无差别。
+ *
+ * ✅ 真正的解法只有一条：让弹层 portal 到 document.body，直接跳出页面树，
+ *    任何祖先都不可能再成为它的包含块（见 `components/Sheet.tsx`）。
+ */
+.animate-rise {
+  animation: rise 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 打卡成功的涟漪 */
+@keyframes ripple {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+.animate-ripple {
+  animation: ripple 0.9s ease-out both;
+}
+
+/* 识别中的扫描线 */
+@keyframes scan {
+  0% {
+    top: 0%;
+  }
+  100% {
+    top: 100%;
+  }
+}
+.animate-scan {
+  animation: scan 1.6s ease-in-out infinite alternate;
+}
+
+/* ── 课表卡片模式（components/CourseDeck.tsx） ───────────────────────────────
+ *
+ * 卡片跟手那一段的 transform 是 JS 直接写 `el.style` 的（一秒 60 次 pointermove，
+ * 走 React 状态会掉帧，见组件文件头）。所以这里**只给「压在下面」的两张卡**
+ * 定一个静态位置，0 号卡不写 transform —— 它身上那条要留给手指。
+ *
+ * transition 写成这条规则而不是 Tailwind 的 `transition-transform`：飞出时
+ * opacity 也要一起过渡，用工具类会漏掉一半。JS 在按下时会临时把它设成 'none'。
+ */
+
+/**
+ * 卡片舞台的高度：屏幕的 60%。
+ *
+ * ⚠️ 两个 height 是**故意的**，照 `.min-h-app` 那套（见文件上方的说明）：
+ *    认不得 `dvh` 的浏览器留下前一行 `vh`，认得 `dvh` 的用后一行 ——
+ *    手机上地址栏收起／展开时，`dvh` 会跟着变，`vh` 不会，于是卡片要么被切成
+ *    半截、要么底下空一截。写成一条 Tailwind 任意值 `h-[60dvh]` 没有这层兜底。
+ */
+.deck-stage {
+  height: 60vh;
+  height: 60dvh;
+}
+
+.deck-card {
+  transition:
+    transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.32s ease;
+}
+.deck-card[data-depth='1'] {
+  transform: translateY(10px) scale(0.955);
+}
+.deck-card[data-depth='2'] {
+  transform: translateY(20px) scale(0.91);
+}
+
+/* 全天完成：圆环先自己画出来，对勾跟着画，文字最后浮上来。
+ * ⚠️ 这条时间轴和 CourseDeck 里那两个 setTimeout（1950 淡出 / 2500 交还）
+ *    是一套，改一边就要改另一边，否则要么动画没播完就被切走、
+ *    要么播完了还干等。 */
+@keyframes deck-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.deck-drawn-ring {
+  animation: deck-draw 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.deck-drawn-tick {
+  animation: deck-draw 0.42s cubic-bezier(0.4, 0, 0.2, 1) 0.68s both;
+}
+@keyframes deck-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+.deck-pop {
+  animation: deck-pop 0.4s cubic-bezier(0.22, 0.61, 0.36, 1) 0.95s both;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * 以下几条**故意写在所有 @layer 之外**（无层区）。
+ *
+ * 无层规则胜过任何一个 @layer，包括 utilities —— 这是唯一能盖掉
+ * `mb-5` / `wide:mb-7` / `pt-5` 这些工具类的办法。代价是它们同样盖过别的
+ * 工具类，所以每条都收得很窄（一律限定在 `.app-shell` 之内）。
+ * ⚠️ 不要顺手把它们挪回上面的 @layer components：一挪就全部失效，
+ *    表现是「标题栏的玻璃只铺了半截、滚动时下面漏出内容」。
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/*
+ * 顶部标题栏玻璃。**这是本方案唯一的行为变更**：它原来是普通文档流元素，
+ * 滚动就走。而玻璃只有在内容从底下经过时才看得见 —— 不动的标题栏底下就是
+ * 纯纸色，加 backdrop-filter 等于没加。所以让它吸顶。
+ *
+ * 几处数字不是随手写的，都是从 PageHeader / AppShell 的类名反推出来的：
+ *   margin-top -1.25rem  ← 抵消内容容器的 `pt-5`，让玻璃顶到屏幕最上边
+ *   margin-left/right -1rem ← 抵消 `px-4`，让玻璃铺到屏幕左右两边
+ *   padding 1.25rem 1rem 1rem ← 再把标题放回原来的位置，并让玻璃把标题
+ *                               上下都包住（底下留 1rem，接替原来的 mb-5）
+ * 上面那两条再加上**一个安全区**，见下面 margin / padding 的就地说明。
+ * ⚠️ 这里管的是**标题栏自己**，管不到内容容器。所以 `main` / 内容 div 上
+ *    **绝不能**出现 backdrop-filter / transform / will-change（见文件上方
+ *    .animate-rise 那段血泪注释）。
+ *
+ * sticky 不受 .animate-rise 的 transform 影响（transform 改的是 fixed /
+ * absolute 的包含块；sticky 相对的是最近的滚动祖先），不会把「抽屉被顶出
+ * 屏幕」那个老坑请回来。
+ *
+ * ⚠️ 真机上若抖动、或与 iOS 橡皮筋打架，把 position / top 两行删掉即可 ——
+ *    玻璃底、亮线、负 margin 都能独立成立。
+ */
+.app-shell .glass-header {
+  position: sticky;
+  top: 0;
+  z-index: 20; /* 低于 TabBar 的 z-30、Sheet 的 z-50 */
+  /*
+   * ⚠️ 安全区那一份必须**两边同加同减**，这是一对：
+   *      margin-top  ← 再往上顶一个安全区，让玻璃**自己**铺到屏幕最上边
+   *      padding-top ← 再往下垫同样的量，标题一个字都不动
+   *    只改一边的话，标题要么被状态栏切掉，要么整体下沉一个状态栏的高度。
+   *
+   * 为什么非铺到最上边不可：`.app-shell` 的 `padding-top` 让出来的是**裸页面背景**，
+   * 而玻璃是 `--glass-bar-tint`（纸色 + 白膜 + 模糊）—— 两者差得出 2 个色阶，
+   * 状态栏底下就会露出一道横接缝，像被人抠掉了一块（真机截图 y≈42px 处那道）。
+   * 铺满之后这条缝根本不存在了，而且 `top: 0` 变成「本来就停在这儿」：
+   * 起滚时不再先上窜一个安全区的高度、再钉住。
+   *
+   * ⚠️ 网页版这一项恒为 0（`--safe-area-inset-top` 未定义、`env()` 也取不到值），
+   *    整条 calc 算出来还是 -1.25rem / 1.25rem，与改动前逐字相同。
+   */
+  margin: calc(-1.25rem - var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) -1rem 0;
+  padding: calc(1.25rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 1rem 1rem;
+  background-color: var(--glass-bar-tint);
+  -webkit-backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-bar)) saturate(var(--glass-saturate));
+  box-shadow: inset 0 -1px 0 var(--glass-edge-bottom);
+}
+
+/*
+ * TabBar 未选中态的可读性。
+ *
+ * text-pale（#BFC5BE）压在纸色上只有 **1.46:1** —— 那排图标等于看不见。
+ * （原来的 `bg-paper/95` 其实也是同样的纸色，所以这个坑一直都在，只是玻璃
+ *   让 TabBar 变成了真正的磨砂面，问题更显眼。）
+ * 换成 text-muted 的 #7C877F 后是 3.4:1，和正文里的小字一致。
+ *
+ * ⚠️ 这条**必须留在无层区**：`text-pale` 是 utilities 层的类，本文件里所有
+ *    @layer 的规则都盖不过它（层序 base < components < utilities，跟选择器
+ *    特异性无关）。放进 @layer 里的表现就是「写了但没生效」。
+ * ⚠️ 只作用于玻璃导航层，正文里的 text-pale 一律不动。
+ * ⚠️ `.tab-capsule` 现在是**独立的类**（它不带 `.glass-bar`，玻璃在它的 ::before
+ *    上，见那一节的说明），所以这两个选择器要并列写。少一个，TabBar 那排图标
+ *    就会回到 1.46:1，也就是基本看不见。
+ */
+html[data-glass] :is(.glass-bar, .tab-capsule) .text-pale {
+  /* 走变量而不是写死 #7c877f：选了「黑 / 灰」文字色之后，这里也得跟着走，
+     否则 TabBar 那一排会停在旧的灰绿上，和页面里其它小字不是一个色 */
+  color: rgb(var(--qf-muted));
+}
+
+/* 桌面端有常驻侧栏，顶栏吸顶毫无意义 —— 退回普通文档流，连玻璃一起去掉。
+   注意这里要把 margin 还原成 PageHeader 原本的 `wide:mb-7`（1.75rem），
+   否则上面那条无层规则的 `margin: … 0` 会把桌面端的标题间距也一起吃掉。 */
+@media (min-width: 1200px) {
+  .app-shell .glass-header {
+    position: static;
+    margin: 0 0 1.75rem;
+    padding: 0;
+    background-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* 老内核兜底：没有模糊就必须把纸色玻璃顶实（写实档的 0.6 在无模糊时，
+   TabBar 和标题栏下面的内容会直接透上来）。与 .card / .glass 那份同源。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-shell .glass-header {
+    background-color: var(--glass-bar-solid);
+  }
+}
+
+/*
+ * ⚠️ **永远不要**给 `.card` / `.glass` / `.glass-bar` / `.glass-header`
+ *    加 `will-change`、`transform`、`translateZ(0)`、`isolation`
+ *    「优化性能」。
+ *
+ * 它们全都是 backdrop-filter 的宿主，本来就自带一块离屏图层，再加这些只会
+ * 多开一层、把内存和合成开销翻倍；更要命的是 `transform` / `isolation` 会
+ * **它们自己**变成 fixed / absolute 后代的包含块 —— 而全站几十个 absolute
+ * 角标、浮层就挂在这些卡片里面。这个坑真发生过（见文件上方 .animate-rise）。
+ * 真卡顿了就去「我的 → 外观质感」切「柔和」，那里才是省电开关。
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * glx（WebGL 液态玻璃）—— 见 `utils/glx/` 与 `components/GlassCanvas.tsx`。
+ *
+ * 这一段的角色是**配合方**：canvas 把「被弯折过的背景」画在 z-index:-1，
+ * 卡片只要把自己的底色让开，玻璃就露出来了。所以这里做的事说穿了只有一件 ——
+ * 命中 `html[data-glx='on']` 时，把 `.card` / `.glass` 的 backdrop-filter 摘掉、
+ * 底色改成透明。
+ *
+ * ⚠️ **必须留在无层区**，而且必须收在 `html[data-glx='on']` 之内：
+ *    - 无层规则胜过任何 @layer，这是唯一能盖掉 utilities 层
+ *      `hover:bg-white/75` 与 `transition` 的办法（层序跟特异性无关）；
+ *    - 属性条件则是为了「柔和档 / 无 WebGL2 / 上下文丢失」时**一条都不命中** ——
+ *      全站原样退回 CSS 玻璃。`data-glx` 只在引擎真的画出第一帧之后才会被写上。
+ *
+ * ⚠️ CSS **只读 `data-glx`，不读 `data-glx-want`**。want 是用户选的档，
+ *    actual 才是真的跑起来了；把两者混为一谈就会出现「背景透明了但背后什么都没有」。
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * 自定义背景层（index.html 里那个 .bg-photo div）
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * 它承担「canvas 不在场」时的全部背景：柔和档、无 WebGL2 的设备、上下文丢失、
+ * 以及引擎还没画出第一帧的那一两帧。所以它的样式必须**自己成立**，不能指望
+ * 任何 js 侧的额外动作 —— 这也是它和 canvas 并存而不是二选一的原因。
+ *
+ * 为什么是独立的 fixed 图层、而不是给 body 加 background-image：
+ * 见 index.html 那段注释（Android 的 `fixed + backdrop-filter` 每帧重绘陷阱，
+ * 以及 `scroll` 下 `cover` 按 body 全高算把图拉爆）。它和 .glx-canvas 是
+ * **同一种形态**，那条路已经在线上跑着了，没有新风险。
+ *
+ * 三个变量各有归属：
+ *   --bg-photo  照片本身，内联写在 <html> 上（useBackgroundStore）
+ *   --bg-veil   宣纸纱的不透明度 = 1 - 浓度，和 WebGL 那一档同一个系数
+ *   --bg-base   预设底色，只在 data-bg='preset' 时有值
+ */
+.bg-photo {
+  position: fixed;
+  /*
+   * ⚠️ `inset` 是 Chrome 87+ 才有的简写，所以四条长属性写在前面兜底
+   *    （同 .min-h-app 的 100vh → 100dvh 那套：旧的在前、新的在后）。
+   *    老 WebView 认不得 inset 时只丢这一条，定位不会跟着整块失效 ——
+   *    而这里丢了就是背景图缩到左上角一小块。
+   */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  z-index: -2; /* 落在 canvas（-1）后面：canvas 亮着时照片由 shader 画，带折射 */
+  pointer-events: none;
+  background-image: var(--bg-photo, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+/* 预设：不铺图，只把底色换成预设的纸色。色斑那层只有 WebGL 画得出来，这里退化成一色。 */
+html[data-bg='preset'] .bg-photo {
+  opacity: 1;
+  background-color: var(--bg-base, transparent);
+}
+
+html[data-bg='photo'] .bg-photo {
+  opacity: 1;
+}
+
+/*
+ * 宣纸纱。照片直接铺满太「贴」、太艳，也压不住文字；盖一层纸色的纱之后它才是
+ * 「被宣纸化过的照片」—— 和 WebGL 里 `mix(photo, uPaper, 0.12)` 再乘 uVeil
+ * 干的是同一件事，浓度系数也是同一个（--bg-veil）。
+ *
+ * ⚠️ 用 ::after 而不是给 .bg-photo 自己加一层 linear-gradient：后者要写成
+ *    `background-size: cover, cover` 给两层分别定位，漏一个就错位，而且照片
+ *    一换就得两处一起改。
+ */
+.bg-photo::after {
+  content: '';
+  position: absolute;
+  /* 同 .bg-photo：inset 要 Chrome 87+，长属性在前兜底 */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  background-color: rgb(247 245 239 / var(--bg-veil, 0));
+}
+
+/* 打印不输出照片：费墨，而且纸色才是这份文档该有的样子。 */
+@media print {
+  .bg-photo {
+    display: none;
+  }
+}
+
+/*
+ * 全屏 canvas。
+ *   z-index:-1  ← #root 是 z-index:auto 的普通 div，不构成层叠上下文，
+ *                 所以这个负值仍然参与根层叠上下文：画在所有流内内容下面、
+ *                 视口背景上面。body 那层静态宣纸就成了「canvas 没画出来时」的兜底。
+ *   opacity 0→1 由属性驱动，淡入淡出是纯 CSS 的（React 不需要为它多渲染一帧）。
+ * ⚠️ 别给它加 contain / transform / will-change —— 会变成包含块，
+ *    而它必须相对**视口**定位。
+ */
+.glx-canvas {
+  position: fixed;
+  /* 同 .bg-photo：inset 要 Chrome 87+，长属性在前兜底 */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  /*
+   * ⚠️ width/height **不能省**。canvas 是 replaced element：绝对/固定定位下
+   *    如果 width/height 是 auto，它会用**自身固有尺寸**（也就是 width/height
+   *    两个属性，默认 300x150），left/right 那套拉伸逻辑对它不成立。
+   *    不写这两行，canvas 就只铺满左上角那一块，页面剩下部分是 body 的原背景。
+   */
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+html[data-glx='on'] .glx-canvas {
+  opacity: 1;
+}
+
+/*
+ * 底色过渡。**这条始终匹配**（只判 `data-glx` 有没有被写过，不判 on/off）——
+ * 因为 transition 是单值属性：如果写在 `[data-glx-slab]` 那种会被摘掉的规则里，
+ * 摘标记的一瞬间 transition 也一起失效，卡片底色会「啪」地跳变。
+ *
+ * ⚠️ `--lit` 不能漏：它承载指针高光的亮起/熄灭，漏掉就丢了高光淡入淡出。
+ */
+html[data-glx] .card,
+html[data-glx] .glass {
+  transition:
+    --lit 0.4s ease,
+    background-color 0.28s ease,
+    -webkit-backdrop-filter 0.28s ease,
+    backdrop-filter 0.28s ease;
+}
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * canvas 玻璃与 CSS 玻璃的交接（`data-glx='on'` 之下）
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * ⚠️ 这里原本还有一整套「滚动期间把玻璃整体让给 CSS」的开关（`data-glx-scroll`），
+ *    连同 `engine.setSlabsVisible()` / `geometry.ts` 的 `onScrollActive` 一起**拆掉了**。
+ *    现在**滚动中也是 canvas 画的真折射**。
+ *
+ *    那套机制治的是「玻璃整块拖在自己文字后面」（主线程画玻璃 × 合成器滚文字，
+ *    差值 = 滚动速度 × 一帧）。但它换来的是一块普通毛玻璃 —— 折射、菲涅尔、
+ *    镜面高光全没有。产品上判定这笔买卖不划算。完整来龙去脉见 GlassCanvas.tsx 里
+ *    `onScrollActive` 旧址上方那段。
+ *
+ * ⚠️ **别自己加回来。** 尤其别只把那几条带 `[data-glx-scroll]` 的规则恢复回去 ——
+ *    属性已经没人写了，那些规则会变成永远不命中的死代码，而人以为它在生效。
+ *
+ * 于是下面几条选择器**一律不带滚动条件**：只要 `data-glx='on'`，玻璃就一直归 canvas。
+ */
+
+/*
+ * 摘掉 canvas 管不到的那些模糊。
+ * 注意这条会连带命中 `.glass` —— 所以 SideNav 必须先换成 `.glass-bar`
+ * （见 AppShell.tsx:52）。导航层要糊的是**从底下滚过去的 DOM**，canvas 看不见，
+ * 它们的 backdrop-filter 一个字都不能动。
+ *
+ * 另外它同时盖掉了 `index.html` 里写实档的 SVG `url(#lg-refract)` 折射 ——
+ * 那是上一代的折射方案，和 canvas 的真折射叠在一起会糊成一团。
+ * ⚠️ 这也正是不能再走「滚动中换成 blur()」那条老路的原因之一：实感档那条 SVG
+ *    折射在这里是被**永久**盖掉的，一旦让位，滚动中就退回上一代那套方案了。
+ */
+html[data-glx='on'] .card,
+html[data-glx='on'] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/*
+ * 普通卡片：底色让开，露出 canvas 画的玻璃。
+ *
+ * `inset 0 1px 0`（上棱亮线）**保留**：canvas 未及出画的那一两帧、以及
+ * 玻璃正好压在浅色区域时，它是唯一的边界提示，也是文字可读性的三道保证之一。
+ * `inset 0 -1px 0`（下棱）让给 canvas 的菲涅尔项 —— 那边算得更准。
+ * 最后那条 0 1px 3px 就是原本的 shadow-card 值，原样保留。
+ */
+html[data-glx='on'] [data-glx-slab] {
+  background-color: transparent;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge-top),
+    0 1px 3px rgba(30, 43, 39, 0.05);
+}
+
+/*
+ * `data-glx-slab-keep`（自己有语义底色的卡片，如 `bg-moss/[.04]`）**故意没有规则**。
+ *
+ * 它的全部作用是「不被上面那条选中」—— 底色原样留着，blur 已经被摘了，
+ * 于是那层薄色直接压在 canvas 玻璃上，得到真实的「彩色玻璃」。
+ * 这里写空规则或者 repeat 一遍 blur:none 都只会让人误以为它在做事。
+ */
+
+/* 打印时 canvas 不参与输出，卡片必须自己把底色穿回来，否则打出来是白底黑框。 */
+@media print {
+  .glx-canvas {
+    display: none;
+  }
+  html[data-glx='on'] [data-glx-slab] {
+    background-color: var(--glass-tint);
+  }
+}
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * 字号为什么用 rem
+ *
+ * 全站的字号原本一律是绝对 px（`text-[13px]` 这种），改根字号它们**一点都不动**，
+ * 所以「调字体大小」在那个底子上实现不了 —— 只能整体换写法。现在所有字号都是
+ * rem，换算就是 `N / 16`（16px 根字号下与原来的 px 逐像素等同，不是「差不多」）。
+ *
+ * ⚠️ 于是调字号这一档改的是 `<html>` 的 font-size（见上面 data-size 那三档），
+ *    它**同时**带动了 Tailwind 的间距类（`p-4` = 1rem、`gap-3`、`mt-3` 等）。
+ *    这是故意的：只放大文字不放大间距，卡片里的字会挤成一团。代价是这一档
+ *    等同于「整体缩放」，所以幅度必须小 —— 上下各一档只走 ±9%（15 / 16 / 17.5px）。
+ * ⚠️ 容器尺寸（`w-[220px]` 侧栏、`max-w-[380px]` 登录卡、`h-[18px]` 图标、
+ *    `rounded-[18px]` 等）**故意留着 px**：它们不该跟着字号缩放，否则大档下
+ *    侧栏会吃掉正文宽度。改字号时不要顺手把这些也转成 rem。
+ * ⚠️ 以后新写的字号也必须用 rem。写回 px 的话，这一档对它失灵 ——
+ *    周围文字都变大了，就那一处不变，看起来像漏了一个。
+ * ⚠️ 行高不用管：`leading-*` 本来就是倍数（1.5 / 1.6），跟着字号自己走。
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+

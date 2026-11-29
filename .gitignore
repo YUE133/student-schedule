@@ -1,0 +1,39 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-android/
+dist.bak-*/
+*.tsbuildinfo
+
+# 端侧 OCR 运行时资源（由 app/scripts/准备OCR资源.mjs 在构建时从 node_modules 生成）
+app/public/tesseract/
+app/public/tessdata/
+
+# 环境变量（只提交示例文件）
+.env
+.env.local
+.env.*.local
+!.env.example
+!.env.android.example
+
+# 安卓构建产物与本地配置
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/local.properties
+app/android/keystore.properties
+app/android/app/src/main/assets/public/
+app/android/app/src/main/assets/capacitor.config.json
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

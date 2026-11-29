@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  安卓壳自己的颜色。**界面配色不在这里** —— 那套（宣纸 / 墨绿 / 朱砂）在
+  src/styles/index.css 和 tailwind.config.js 里，改这里不会动到界面。
+
+  这里只有两个颜色：启动屏的深蓝紫，和窗口底色的纸色。两个都是「WebView 还没画出
+  第一帧之前露出来的东西」，所以必须和紧挨着它的那一屏对得上，否则启动时会闪一下。
+-->
+<resources>
+    <!--
+      深蓝紫，取自 App 图标背景的主色（图标左上角实测 (2,4,17)）。
+      ⚠️ 三处必须一致，改色要一起改：
+         1. 这里
+         2. styles.xml 的 AppTheme.NoActionBarLaunch
+         3. capacitor.config.ts 的 SplashScreen.backgroundColor
+    -->
+    <color name="splashBackground">#02071B</color>
+
+    <!-- 宣纸米白，和 tailwind 的 paper 同一个值。启动屏退场、WebView 还没画完那一瞬的窗口底色 -->
+    <color name="paperBackground">#F7F5EF</color>
+</resources>

@@ -1,0 +1,155 @@
+import { useEffect } from 'react'
+import { RouterProvider } from 'react-router-dom'
+import { Capacitor } from '@capacitor/core'
+import { App as CapApp } from '@capacitor/app'
+import Booting from './components/Booting'
+import GlassCanvas from './components/GlassCanvas'
+import SplashGate from './components/SplashGate'
+import ToastHost from './components/ToastHost'
+import { keepAliveAvailable, setKeepAliveVisible } from './native/keepAlive'
+import { router } from './router'
+import { startUp } from './store/bootstrap'
+import { useToastStore } from './store/useToastStore'
+import { canGoBack, runBack } from './utils/back'
+
+/** StrictMode 下 effect 会跑两遍，用个模块级开关挡掉重复的启动请求 */
+let started = false
+
+export default function App() {
+  useEffect(() => {
+    if (started) return
+    started = true
+    // 有 token 就恢复会话并把各模块数据拉齐，没有就落回登录页
+    void startUp()
+  }, [])
+
+  /*
+   * 安卓实体返回键 / 全面屏手势返回。
+   *
+   * 以前整站**没有**这条监听：Capacitor 在没有 `backButton` 监听时的默认行为是
+   * 直接 finish Activity —— 也就是在「消息 → 详情」的任何一层按返回，App 当场退出，
+   * 而不是退回上一页。这条把默认行为接过来，按优先级处理：
+   *
+   *   ① 有覆盖层（Sheet、首次功能演示）→ 交给它关掉（见 pushBackHandler）
+   *   ② 应用内还有历史 → 退一页
+   *   ③ 已经在根页面 → 连按两次才退出（第一次只提示）
+   *
+   * ② 的判据是 React Router 写进 `history.state.idx` 的**历史深度**（v6 的
+   * hash history 每次 push 都把它 +1，replace 不动）。不能用 `history.length`：
+   * 它数的是整个 WebView 的历史，包含站外跳转和刷新留下的条目，会在首页误判成
+   * 「还有上一页」，按一下就退到了一个空白页。
+   *
+   * ⚠️ 不监听浏览器的 `popstate`：网页版的返回由浏览器自己管，这里再插一手会和
+   *    浏览器历史打架。`isNativePlatform()` 兜住整段，网页版一行都不执行。
+   */
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+
+    let handle: { remove: () => Promise<void> } | undefined
+    let cancelled = false
+
+    // 上一次「在根页面按返回」的时刻。用时间戳而不是布尔量：中间隔了很久的
+    // 两次返回应该各算各的，布尔量会让第二次（可能已经是几分钟后）直接退出。
+    let lastRootBackAt = 0
+    const EXIT_WINDOW = 2000
+
+    // 只要中间发生过跳转（点了链接、切了 Tab、开了新页面），「刚才按过一次返回」
+    // 就作废，回到根页面时要重新提示一次。
+    // ⚠️ 这里订阅 router，而不是监听 `hashchange`：hash 路由的 push / replace
+    //    走的是 history.pushState，**不会**触发 hashchange。
+    const unsubscribe = router.subscribe(() => {
+      lastRootBackAt = 0
+    })
+
+    void CapApp.addListener('backButton', () => {
+      // ① 覆盖层优先。没有覆盖层时 runBack() 是 false，落到下面
+      if (runBack()) return
+
+      // ② 本次登录后还有历史 → 退一页。用 history.back() 而不是 navigate(-1)：
+      //    这里在 React 组件之外，走的必须是浏览器自己的历史，才能和
+      //    网页版 / 浏览器前进后退保持同一套顺序。
+      //    canGoBack() 会挡住「上一个登录会话」留下的历史（见 utils/back.ts）
+      if (canGoBack()) {
+        window.history.back()
+        return
+      }
+
+      // ③ 根页面。第一次只提示，2 秒内再按一次才退出。
+      //    这里用 exitApp 而不是 history.back()：后者在根页面上什么也不做，
+      //    用户按返回键会以为「卡住了」
+      const now = Date.now()
+      if (now - lastRootBackAt < EXIT_WINDOW) {
+        void CapApp.exitApp()
+        return
+      }
+      lastRootBackAt = now
+      useToastStore.getState().push('再按一次退出应用', 'info')
+    }).then((h) => {
+      if (cancelled) void h.remove()
+      else handle = h
+    })
+
+    return () => {
+      cancelled = true
+      unsubscribe()
+      void handle?.remove()
+    }
+  }, [])
+
+  /*
+   * 前后台状态告诉「后台常驻」服务。
+   *
+   * 前台时不弹新消息通知 —— 用户就在应用里，再弹一条横幅是重复；
+   * 切到后台时原生侧会立刻检查一次，把这段时间里没读的消息提醒出来。
+   * 网页版没有这个插件，整段直接跳过（见 native/keepAlive.ts）。
+   */
+  useEffect(() => {
+    if (!keepAliveAvailable()) return
+
+    let handle: { remove: () => Promise<void> } | undefined
+    let cancelled = false
+
+    const report = () => setKeepAliveVisible(document.visibilityState === 'visible')
+    report()
+    document.addEventListener('visibilitychange', report)
+
+    // 用事件里的 isActive 而不是再读 document.visibilityState：切后台的那一下
+    // WebView 的可见性未必已经更新，按事件给的结论报更准
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      setKeepAliveVisible(isActive)
+    }).then((h) => {
+      if (cancelled) void h.remove()
+      else handle = h
+    })
+
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', report)
+      void handle?.remove()
+    }
+  }, [])
+
+  /*
+   * GlassCanvas 放在 RouterProvider **外面**，所以它拿不到 useLocation ——
+   * 路由信号走 hashchange/popstate，见 utils/glx/geometry.ts 的 watchLayout。
+   *
+   * 渲染成 #root 的第一个子节点、且在页面根的 `.animate-rise` 之外：
+   * canvas 是 position:fixed + z-index:-1，一旦被塞进任何带 transform 的祖先
+   * 里，fixed 的包含块就会变成那个祖先而不是视口，整个背景会跟着页面动。
+   */
+  return (
+    <>
+      <GlassCanvas />
+      {/* 安卓原生壳的启动闪屏。网页版内部会直接返回 null，这里不用再判断平台 */}
+      <SplashGate />
+      <RouterProvider router={router} fallbackElement={<Booting />} />
+      {/*
+        Toast 放在最外层，而不是学生端 / 后台两个外壳里各挂一份。
+        登录页、首次启动的空白期没有外壳，那些时候的提示（最典型的是首页
+        「再按一次退出应用」）原本会落进一个没人渲染的 store，用户看屏幕
+        毫无反应。它自己的 z-[60] 保证压在弹层和演示之上。
+      */}
+      <ToastHost />
+    </>
+  )
+}

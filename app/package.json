@@ -1,0 +1,46 @@
+{
+  "name": "qingfeng-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "predev": "node scripts/准备OCR资源.mjs",
+    "build": "tsc --noEmit && vite build",
+    "prebuild": "node scripts/准备OCR资源.mjs",
+    "postbuild": "node scripts/发布APK.mjs",
+    "preview": "vite preview",
+    "build:android": "tsc --noEmit && vite build --mode android --outDir dist-android",
+    "prebuild:android": "node scripts/准备OCR资源.mjs && node scripts/备份密钥.mjs",
+    "preview:android": "vite preview --outDir dist-android",
+    "cap:sync": "npm run build:android && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.3.289",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2",
+    "tesseract.js": "^7.0.0",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3",
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "@types/node": "^26.6.3",
+    "@types/react": "^18.3.10",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.13",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8"
+  }
+}

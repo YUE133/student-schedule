@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      android:label 用 @string/app_name = 「万维学生课程表」，
+      这就是桌面图标下面显示的名字（也是设置里的应用名）。
+
+      android:networkSecurityConfig 只放行 your-server.example.com 一个域名的明文 HTTP，
+      别的域名仍然禁止 —— 见 res/xml/network_security_config.xml 里的说明。
+    -->
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <!--
+          课前提醒的两个 receiver。
+
+          ReminderAlarmReceiver 只收自己排的 PendingIntent（显式 Intent 指向这个类），
+          没有 intent-filter，所以 exported="false" 就够了 —— 外部应用本来就递不进来。
+
+          ReminderBootReceiver 收开机完成和本应用被覆盖安装两个系统广播。
+          ⚠️ 系统投递的广播不受导出限制，exported="false" 是通行写法；
+             **万一真机上开机后收不到，把它改成 true 再试** —— 这是这一块唯一
+             需要真机确认的声明细节。
+        -->
+        <receiver
+            android:name=".ReminderAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ReminderBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- 覆盖安装新版本同样会清掉闹钟，顺手一起恢复 -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          「后台常驻」的前台服务。用户在设置页自己开、自己关，默认不开。
+
+          ⚠️ targetSdk 36：Android 14+ 必须在清单里声明 foregroundServiceType，
+             否则 startForeground 直接抛。用 specialUse 是因为这不是媒体播放 /
+             定位 / 接通话那一类具体业务，而代码里也配了对应的 SUBTYPE 属性。
+          ⚠️ exported="false"：只有本应用拉起它，没有外部入口。
+          ⚠️ START_STICKY 保证被系统杀掉后尽量回来；开机恢复见 ReminderBootReceiver。
+        -->
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="keep_course_reminders_alive" />
+        </service>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      「安装未知应用」。App 内自更新要拉起系统安装器，没有这一条系统会直接拒绝
+      （而且报的是含糊的"安装失败"，不好查）。
+
+      ⚠️ 这**不是**运行时权限：不调 requestPermissions、不会有系统弹窗，它对应的
+        是设置里的一个开关，JS 侧靠 NativeUpdater.canInstall() 查、用
+         openInstallPermissionSettings() 把用户送过去（见原生插件里的说明）。
+
+      ⚠️ 装到私有 cacheDir 不需要 READ/WRITE_EXTERNAL_STORAGE —— 别顺手加。
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!--
+      课前提醒用到的五条。前三条是闹钟/通知的，后两条一个是重启、一个是震动。
+      原生侧的实现和取舍写在 NativeRemindersPlugin.java 的类注释里。
+    -->
+
+    <!-- 运行时权限，但只在 Android 13（API 33）以上存在；12 上通知默认就是开的。
+         JS 侧申请前会判 Build.VERSION.SDK_INT，见插件里的 requestNotificationPermission。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Android 12 的"闹钟和提醒"开关，默认就是授予的。
+         用户若在系统设置里关掉，我们排闹钟会拿到 SecurityException —— 插件里
+         已经退到不精确的闹钟兜底，不会整个静音。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Android 13+ 的精确闹钟，**安装即授予、没有开关**，也就不必再要
+         SCHEDULE_EXACT_ALARM 那一套用户授权。代价是这条声明过不了 Google Play
+         审核（只放给闹钟/日历类应用）—— 本项目是侧载，不受影响。 -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <!-- 开机后把闹钟重排。Android 重启会清空 AlarmManager，这一条是刚需，
+         不是"顺手加上的"。见 ReminderBootReceiver 的说明。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!--
+      「后台常驻」用到的三条。
+
+      FOREGROUND_SERVICE：Android 9+ 启动前台服务的通行证。
+      FOREGROUND_SERVICE_SPECIAL_USE：Android 14+ 按类型发的前台服务权限，
+                                    和清单里的 specialUse 一一对应，缺一条就起不来。
+      REQUEST_IGNORE_BATTERY_OPTIMIZATIONS：设置页那颗「允许后台不受限」要拉起
+                                    系统的电池优化对话框。这条在 Google Play 上
+                                    要额外说明，本项目侧载，不受影响。
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+</manifest>
