@@ -127,6 +127,23 @@ export default function ProfilePage() {
         }
       />
 
+      {/* 寝室值日入口。和消息中心一样做成一张卡：值日是新模块，放这里比挤进
+          底部 Tab 更合适（底部已经 6 格了）。 */}
+      <button
+        type="button"
+        onClick={() => nav('/dorm')}
+        className="card mb-3 flex w-full items-center gap-3 p-4 text-left transition hover:bg-white/70"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-moss/10 text-moss">
+          🧹
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.8125rem] text-ink">寝室值日</span>
+          <span className="mt-0.5 block text-[0.71875rem] text-muted">和室友一起排班、签到、审核</span>
+        </span>
+        <span className="shrink-0 text-[1rem] text-pale">→</span>
+      </button>
+
       {/* 消息中心入口。与底部 TabBar 上那个「消息」格并存（用户要的两个入口）——
           这里的优势是**能直接看到未读条数**，而 TabBar 那一格只有一个小红点。 */}
       <button

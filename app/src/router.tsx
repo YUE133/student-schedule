@@ -317,6 +317,11 @@ export const router = createHashRouter([
           },
 
           {
+            path: 'dorm',
+            lazy: async () => ({ Component: (await import('@/pages/DormPage')).default }),
+          },
+
+          {
             path: 'routes',
             lazy: async () => ({ Component: (await import('@/pages/RoutesPage')).default }),
           },

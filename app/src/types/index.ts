@@ -224,3 +224,58 @@ export interface Message {
   /** null = 未读。**这是唯一的判据**，没有单独的 isRead 布尔 */
   readAt: string | null
 }
+
+/* ── 寝室值日 ── */
+
+export type DormRole = 'owner' | 'member'
+
+export interface DormMember {
+  userId: number
+  name: string
+  role: DormRole
+  joinedAt: string
+}
+
+export interface DutySchedule {
+  id: string
+  /** 1=周一 … 7=周日 */
+  weekday: number
+  userId: number
+}
+
+export type DutyStatus = 'pending' | 'approved' | 'rejected'
+
+export interface DutyCheck {
+  id: string
+  userId: number
+  /** 'YYYY-MM-DD' */
+  date: string
+  status: DutyStatus
+  /** 审核合格时的 1~5 星；待审核 / 不合格为 null */
+  star: number | null
+  /** 不合格评语 */
+  comment: string | null
+  reviewedBy: number | null
+  reviewedAt: string | null
+  /** 补签 */
+  makeup: boolean
+  /** 有没有照片。照片本体单独拉，避免列表带上几十 MB 的 base64 */
+  hasPhotos: boolean
+  createdAt: string
+}
+
+export interface Dorm {
+  id: string
+  name: string
+  inviteCode: string
+  ownerId: number
+  myRole: DormRole
+  /** 今天 'YYYY-MM-DD' */
+  today: string
+  /** 今天值日的 userId 列表 */
+  todayDuty: number[]
+  members: DormMember[]
+  schedules: DutySchedule[]
+  /** 本周（周一~周日）的值日记录 */
+  checks: DutyCheck[]
+}

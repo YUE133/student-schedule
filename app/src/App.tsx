@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import Booting from './components/Booting'
 import GlassCanvas from './components/GlassCanvas'
+import PermissionGate from './components/PermissionGate'
 import SplashGate from './components/SplashGate'
 import ToastHost from './components/ToastHost'
 import { keepAliveAvailable, setKeepAliveVisible } from './native/keepAlive'
@@ -138,7 +139,7 @@ export default function App() {
    * 里，fixed 的包含块就会变成那个祖先而不是视口，整个背景会跟着页面动。
    */
   return (
-    <>
+    <PermissionGate>
       <GlassCanvas />
       {/* 安卓原生壳的启动闪屏。网页版内部会直接返回 null，这里不用再判断平台 */}
       <SplashGate />
@@ -150,6 +151,6 @@ export default function App() {
         毫无反应。它自己的 z-[60] 保证压在弹层和演示之上。
       */}
       <ToastHost />
-    </>
+    </PermissionGate>
   )
 }

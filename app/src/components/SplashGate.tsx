@@ -43,15 +43,42 @@ export default function SplashGate() {
      * 到了这里，应用内闪屏已经渲染出第一帧（useEffect 在绘制之后执行），
      * 可以安全地把系统闪屏收掉。两屏底色都是 SPLASH_BG，用户看不到接缝。
      *
-     * StrictMode 下会调两次，`hide()` 是幂等的；失败也不影响功能 ——
-     * 系统闪屏最多多停一会儿，不值得为它把启动流程打断。
+     * ⚠️ `hide()` 必须整段包 try/catch：它在插件不可用 / 原生桥异常时可能
+     *    **同步抛错**，而 `.catch()` 只能接 Promise 的 rejection。同步异常会
+     *    直接中断这个 effect —— 下面的定时器一个都不会设置，`done` 永远是
+     *    false，应用就永久停在启动屏上（症状：深紫色背景 + logo 不消失）。
+     *    这是 2026-12 在 vivo 真机上踩到的坑，别把 try/catch 去掉。
      */
-    void SplashScreen.hide().catch(() => {})
+    /*
+     * ⚠️ `hide()` 必须**多次重试**。真机（vivo / Android 12+）上第一次调用发生在
+     *    Bridge 刚初始化、SplashScreen 插件还没完全就绪的那一瞬间，会静默失败
+     *    （Promise reject 被 catch 吞掉）。失败的后果是**原生启动屏一直盖在
+     *    WebView 上面**——页面其实已经渲染好了，用户却只看到一块深紫色。
+     *    2026-12 在 vivo 真机上就是这个问题：手动调一次 hide 立刻恢复正常。
+     *
+     *    所以：挂载时调一次，300ms / 900ms 再各补一次，启动动画结束（done）时
+     *    最后再调一次。多点重试的成本是几个空调用，收益是绝不再卡启动屏。
+     */
+    const hideSplash = () => {
+      try {
+        void SplashScreen.hide().catch(() => {})
+      } catch {
+        /* 收不掉系统闪屏最多多停一会儿，绝不能连累后面的启动流程 */
+      }
+    }
+    hideSplash()
+    const retry1 = window.setTimeout(hideSplash, 300)
+    const retry2 = window.setTimeout(hideSplash, 900)
 
     // StrictMode 下 effect 会跑两遍：两套定时器都会被清掉重排，最终时长不变
     const fadeTimer = window.setTimeout(() => setFading(true), HOLD_MS)
-    const doneTimer = window.setTimeout(() => setDone(true), HOLD_MS + FADE_MS)
+    const doneTimer = window.setTimeout(() => {
+      setDone(true)
+      hideSplash()
+    }, HOLD_MS + FADE_MS)
     return () => {
+      window.clearTimeout(retry1)
+      window.clearTimeout(retry2)
       window.clearTimeout(fadeTimer)
       window.clearTimeout(doneTimer)
     }

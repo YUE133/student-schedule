@@ -25,6 +25,7 @@ const photos = require("./api/photos.cjs");
 const deeds = require("./api/deeds.cjs");
 const imports = require("./api/imports.cjs");
 const messages = require("./api/messages.cjs");
+const dorm = require("./api/dorm.cjs");
 const admin = require("./api/admin.cjs");
 
 const router = makeRouter();
@@ -92,6 +93,21 @@ router.delete("/api/photos/:id", photos.remove);
 router.get("/api/deeds", deeds.list);
 router.post("/api/deeds", deeds.create);
 router.get("/api/deeds/:id", deeds.get);
+
+// ── 寝室值日 ────────────────────────────────────────────────
+// ⚠️ `/api/dorm/me` 必须注册在 `/api/dorm/:id` **之前**：makeRouter 按注册顺序
+//    匹配，反过来 `me` 会被当成一个寝室 id。
+router.get("/api/dorm/me", dorm.me);
+router.post("/api/dorm/join", dorm.join);
+router.post("/api/dorm", dorm.create);
+router.get("/api/dorm/:id", dorm.detail);
+router.post("/api/dorm/:id/leave", dorm.leave);
+router.post("/api/dorm/:id/members/remove", dorm.removeMember);
+router.patch("/api/dorm/:id/schedule", dorm.schedule);
+router.post("/api/dorm/:id/checkin", dorm.checkin);
+router.post("/api/dorm/:id/review", dorm.review);
+// 照片单独取：列表只发 hasPhotos，避免一次详情带上几十 MB 的 base64
+router.get("/api/dorm/:id/checkins/:checkinId/photos", dorm.photosOf);
 
 // ── 课程表导入 ──────────────────────────────────────────────
 router.get("/api/import-tasks", imports.list);

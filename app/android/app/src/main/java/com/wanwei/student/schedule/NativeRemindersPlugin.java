@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -197,6 +198,54 @@ public class NativeRemindersPlugin extends Plugin {
         Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + getContext().getPackageName()));
         openSystemPage(call, intent);
+    }
+
+    /**
+     * 启动权限自检：一次把三项能**查询**的状态带回去。
+     *
+     *   · notifications   —— 通知总开关（含 Android 13 的运行时权限）
+     *   · exact           —— 能不能排精确闹钟
+     *   · batteryOptimized —— 是否还受电池优化限制（true = 被限制，需要引导）
+     *
+     * 「自启动」查不到 —— 各家 ROM 的开关位置和实现都不一样，只能靠引导用户
+     * 去系统页手动开，见 JS 侧 PermissionGate。
+     */
+    @PluginMethod
+    public void getSystemStatus(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        ret.put("notifications", notificationsEnabled(ctx));
+        ret.put("exact", canScheduleExact(ctx));
+        ret.put("batteryOptimized", isBatteryOptimized(ctx));
+        call.resolve(ret);
+    }
+
+    /** 是否还在电池优化白名单之外（true = 被限制，闹钟可能被系统清掉） */
+    private boolean isBatteryOptimized(Context ctx) {
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return false;
+        return !pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+    }
+
+    /**
+     * 弹系统对话框请求「忽略电池优化」。
+     *
+     * 用 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 直达对话框；个别 ROM 不认这个
+     * action（或需要额外权限），回退到本应用详情页，让用户自己在「电池」里改。
+     */
+    @PluginMethod
+    public void requestIgnoreBatteryOptimizations(PluginCall call) {
+        Context ctx = getContext();
+        try {
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            ctx.startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + ctx.getPackageName()));
+            openSystemPage(call, fallback);
+        }
     }
 
     /* ────────────────────────── 测试 ────────────────────────── */

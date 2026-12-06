@@ -32,6 +32,14 @@ export interface ReminderPermission {
   exact: boolean
 }
 
+/** 启动自检用：比 ReminderPermission 多一项电池优化状态 */
+export interface SystemStatus {
+  notifications: boolean
+  exact: boolean
+  /** true = 仍在电池优化限制里（闹钟可能被系统清掉），需要引导用户去关 */
+  batteryOptimized: boolean
+}
+
 interface NativeRemindersPlugin {
   /** 用这一批**整体替换**已排的全部提醒：先取消旧的，再按 items 逐条重排 */
   sync(args: { items: ReminderItem[] }): Promise<void>
@@ -42,6 +50,10 @@ interface NativeRemindersPlugin {
   openNotificationSettings(): Promise<void>
   /** 本应用的系统详情页 —— vivo/OriginOS 的「自启动」「后台运行」在那儿 */
   openAppSettings(): Promise<void>
+  /** 启动自检：通知 / 精确闹钟 / 电池优化 */
+  getSystemStatus(): Promise<SystemStatus>
+  /** 弹系统对话框请求「忽略电池优化」 */
+  requestIgnoreBatteryOptimizations(): Promise<void>
   /** 排一条 10 秒后的提醒，让用户当场看到效果 */
   notifyTest(): Promise<void>
 }

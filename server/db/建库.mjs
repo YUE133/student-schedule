@@ -595,6 +595,89 @@ async function ensureCourseChecksTable(conn) {
 }
 
 /**
+ * 幂等补建寝室值日四张表（P1：寝室群 / 成员 / 排班 / 签到）。
+ *
+ * 与 ensureCourseChecksTable 同一个套路：老库（--keep）走这里补建，全新库走
+ * schema.sql。**表定义必须与 schema.sql 保持一致**。
+ *
+ * ⚠️ 按外键依赖顺序建：dorms → dorm_members → duty_schedules → duty_checkins。
+ *    反过来的话 CREATE TABLE 会因为引用不存在的表直接报错。
+ */
+async function ensureDormTables(conn) {
+  const [[{ n: hasDorms }]] = await conn.query(
+    `SELECT COUNT(*) AS n FROM information_schema.TABLES
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dorms'`,
+  );
+  if (hasDorms) return; // 有了，静默通过
+
+  await conn.query(`
+    CREATE TABLE dorms (
+      id          VARCHAR(32)  NOT NULL,
+      name        VARCHAR(50)  NOT NULL,
+      invite_code CHAR(6)      NOT NULL COMMENT '6 位邀请码，去掉了 0/O/1/I 这类易混字符',
+      owner_id    BIGINT UNSIGNED NOT NULL COMMENT '寝室长',
+      created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uk_invite (invite_code),
+      CONSTRAINT fk_dorm_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='寝室群'
+  `);
+
+  await conn.query(`
+    CREATE TABLE dorm_members (
+      dorm_id    VARCHAR(32)     NOT NULL,
+      user_id    BIGINT UNSIGNED NOT NULL,
+      role       ENUM('owner','member') NOT NULL DEFAULT 'member',
+      joined_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (dorm_id, user_id),
+      KEY idx_dm_user (user_id),
+      CONSTRAINT fk_dm_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+      CONSTRAINT fk_dm_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='寝室成员'
+  `);
+
+  await conn.query(`
+    CREATE TABLE duty_schedules (
+      id         VARCHAR(32)     NOT NULL,
+      dorm_id    VARCHAR(32)     NOT NULL,
+      weekday    TINYINT UNSIGNED NOT NULL COMMENT '1=周一 … 7=周日',
+      user_id    BIGINT UNSIGNED NOT NULL,
+      created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uk_duty (dorm_id, weekday, user_id),
+      KEY idx_duty_week (dorm_id, weekday),
+      CONSTRAINT fk_ds_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+      CONSTRAINT fk_ds_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+      CONSTRAINT ck_duty_weekday CHECK (weekday BETWEEN 1 AND 7)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='每周值日排班'
+  `);
+
+  await conn.query(`
+    CREATE TABLE duty_checkins (
+      id          VARCHAR(32)     NOT NULL,
+      dorm_id     VARCHAR(32)     NOT NULL,
+      user_id     BIGINT UNSIGNED NOT NULL,
+      duty_date   DATE            NOT NULL,
+      photos      LONGTEXT        NULL,
+      status      ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+      star        TINYINT UNSIGNED NULL COMMENT '审核合格时的 1~5 星',
+      comment     VARCHAR(500)    NULL COMMENT '不合格评语',
+      reviewed_by BIGINT UNSIGNED NULL,
+      reviewed_at DATETIME        NULL,
+      makeup      TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '1=补签',
+      created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id),
+      UNIQUE KEY uk_duty_check (dorm_id, user_id, duty_date),
+      KEY idx_dc_date (dorm_id, duty_date),
+      CONSTRAINT fk_dc_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+      CONSTRAINT fk_dc_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='值日签到与审核'
+  `);
+  ok("寝室值日表已创建");
+}
+
+/**
  * 幂等补建 messages 表（站内信）。
  *
  * 与 ensureCourseChecksTable 同一个套路：老库（--keep / --reset）走到这里补建，
@@ -751,6 +834,10 @@ async function main() {
   // 库里没有就是 `Table 'messages' doesn't exist` → 消息接口全 500。
   // ⚠️ 必须在下面 seedUser 之前 —— 它的 DELETE 块里有 `DELETE FROM messages`。
   await ensureMessagesTable(conn);
+
+  // 寝室值日四张表：dorms / dorm_members / duty_schedules / duty_checkins。
+  // 老库（--keep）在这里补建；接口一旦上线缺表就是 500。
+  await ensureDormTables(conn);
 
   // 同理：新代码发信时 INSERT 带了 to_new_users，注册补发也要 SELECT 它，
   // 老库没这列就是 Unknown column → 管理员发信 / 新用户注册全 500。

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useMessageStore } from '@/store/useMessageStore'
+import UnreadBadge from './UnreadBadge'
 import type { Tab } from './AppShell'
 
 /**
@@ -66,7 +67,7 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
           }}
         />
 
-        {tabs.map(({ to, label, Icon, IconOn }) => (
+        {tabs.map(({ to, label, Icon, IconOn, emoji }) => (
           <NavLink
             key={to}
             to={to}
@@ -88,15 +89,17 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
           >
             {({ isActive }) => (
               <>
-                <span className="relative">
-                  {isActive && IconOn ? (
+                <span className="relative flex h-[21px] w-[21px] items-center justify-center">
+                  {emoji ? (
+                    <span className="text-[1.1rem] leading-none" aria-hidden="true">
+                      {emoji}
+                    </span>
+                  ) : isActive && IconOn ? (
                     <IconOn className="h-[21px] w-[21px]" />
                   ) : (
                     <Icon className="h-[21px] w-[21px]" />
                   )}
-                  {to === '/messages' && unread > 0 && (
-                    <span className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-cinnabar" />
-                  )}
+                  {to === '/messages' && <UnreadBadge count={unread} />}
                 </span>
                 <span>{label}</span>
               </>

@@ -10,10 +10,7 @@ import {
   IconHeartFilled,
   IconMail,
   IconMailFilled,
-  IconPhoto,
-  IconPhotoFilled,
-  IconRoute,
-  IconRouteFilled,
+  IconSparkle,
   IconUser,
   IconUserFilled,
 } from './Icons'
@@ -42,6 +39,13 @@ export interface Tab {
    */
   IconOn?: FC<{ className?: string }>
   /**
+   * 用 emoji 代替 SVG 图标（填了就不渲染 Icon / IconOn）。
+   *
+   * 2026-12：用户要求 Tab 图标统一换成 emoji，值日用「和「我的」页那张卡一致的 🧹」。
+   * 两套 Tab（经典 / 清新）和侧栏都读这个字段，换图标只改 TABS 一处。
+   */
+  emoji?: string
+  /**
    * 只在**网页版**出现的 Tab。原生壳里过滤掉 —— App 里不该有「下载 App」的入口，
    * 用户手上拿着的那个就是。见下面的 tabsFor()。
    */
@@ -51,33 +55,30 @@ export interface Tab {
 /**
  * 底部 Tab 与桌面侧栏共用的一份导航表。
  *
- * 标签取 **2 字**：「下载客户端」会把底部胶囊挤变形（容器 max-w-md、每项 flex-1、
- * 文案 10.5px），六个字塞不进一格。加了「消息」之后原生是 **6 格**、网页是 **7 格**
- * （网页还多一个「下载」）—— 每格更窄了，改这里时留意窄屏（≤375px）会不会挤。
+ * 2026-12：把「路线」「影集」从导航里下掉（页面与路由保留，手输 hash 仍可进入），
+ * 「值日」进 Tab。现在原生 **5 格**、网页 **6 格**（网页多一个「下载」）。
+ * 标签仍取 **2 字** —— 底部胶囊容器 max-w-md、每项 flex-1，多一个字就会挤。
  * 顺带一提：指示条的位置和宽度就是靠这个数组的**长度**和**序号**算的
  * （见 TabBar 里的 activeIdx / dropX），往这儿加一项不用改别处。
  */
 export const TABS: Tab[] = [
-  { to: '/courses', label: '课程', Icon: IconCalendar, IconOn: IconCalendarFilled },
-  { to: '/routes', label: '路线', Icon: IconRoute, IconOn: IconRouteFilled },
-  { to: '/photos', label: '影集', Icon: IconPhoto, IconOn: IconPhotoFilled },
-  { to: '/deeds', label: '善举', Icon: IconHeart, IconOn: IconHeartFilled },
-  { to: '/messages', label: '消息', Icon: IconMail, IconOn: IconMailFilled },
-  { to: '/profile', label: '我的', Icon: IconUser, IconOn: IconUserFilled },
-  { to: '/download', label: '下载', Icon: IconDownload, IconOn: IconDownloadFilled, webOnly: true },
+  { to: '/courses', label: '课程', Icon: IconCalendar, IconOn: IconCalendarFilled, emoji: '📅' },
+  { to: '/dorm', label: '值日', Icon: IconSparkle, emoji: '🧹' },
+  { to: '/deeds', label: '善举', Icon: IconHeart, IconOn: IconHeartFilled, emoji: '❤️' },
+  { to: '/messages', label: '消息', Icon: IconMail, IconOn: IconMailFilled, emoji: '✉️' },
+  { to: '/profile', label: '我的', Icon: IconUser, IconOn: IconUserFilled, emoji: '👤' },
+  { to: '/download', label: '下载', Icon: IconDownload, IconOn: IconDownloadFilled, emoji: '⬇️', webOnly: true },
 ]
 
 /**
- * 清新版**不要**的两个功能。
+ * 清新版**不要**的功能。
  *
- * 用户拍板：「新风格去掉路线、善举这两个功能」。目前只做到**导航层**这一步 ——
- * 两个 Tab 不再出现（底部和桌面侧栏都不出现），页面与路由本身还在，手输 hash
- * 或从旧链接进来照样能用。下一步做页面重设计时再把入口从别处（「我的」里的
- * 统计、空状态里的引导）一并收干净。
+ * 用户拍板：「新风格去掉善举」。只做到**导航层** —— 页面与路由本身还在，
+ * 手输 hash 或从旧链接进来照样能用。
  *
  * ⚠️ 用 `to` 精确匹配，不用 label：标签文案改过一次，路由才是稳定标识。
  */
-const FRESH_HIDDEN = new Set(['/routes', '/deeds'])
+const FRESH_HIDDEN = new Set(['/deeds'])
 
 /**
  * 当前风格实际该显示哪些 Tab。底部 Tab 和桌面侧栏共用这一份。
@@ -93,18 +94,7 @@ export function tabsFor(style: UiStyle): Tab[] {
   })
 }
 
-/**
- * 「消息」那一格右上角的未读红点。
- *
- * 里面**不写数字**：底部那格只有 21px 宽，塞个「3」或「12」会把图标挤歪；
- * 而且红点的语义就是「有未读」——具体几条在消息中心、以及「我的」页那行入口上看。
- *
- * 定位靠外面那层 relative 容器，所以调用方要把图标包进 `<span className="relative">`。
- */
-function UnreadDot({ show }: { show: boolean }) {
-  if (!show) return null
-  return <span className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-cinnabar" />
-}
+import UnreadBadge from './UnreadBadge'
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -148,7 +138,7 @@ function SideNav({ tabs }: { tabs: Tab[] }) {
       </NavLink>
 
       <nav className="flex flex-col gap-1">
-        {tabs.map(({ to, label, Icon }) => (
+        {tabs.map(({ to, label, Icon, emoji }) => (
           <NavLink
             key={to}
             to={to}
@@ -166,9 +156,15 @@ function SideNav({ tabs }: { tabs: Tab[] }) {
               ].join(' ')
             }
           >
-            <span className="relative">
-              <Icon className="h-[18px] w-[18px]" />
-              <UnreadDot show={to === '/messages' && unread > 0} />
+            <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+              {emoji ? (
+                <span className="text-[0.95rem] leading-none" aria-hidden="true">
+                  {emoji}
+                </span>
+              ) : (
+                <Icon className="h-[18px] w-[18px]" />
+              )}
+              <UnreadBadge count={to === '/messages' ? unread : 0} />
             </span>
             {label}
           </NavLink>
@@ -258,7 +254,7 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
         */}
         <span className="tab-drop" aria-hidden="true" />
 
-        {tabs.map(({ to, label, Icon, IconOn }) => (
+        {tabs.map(({ to, label, Icon, IconOn, emoji }) => (
           <NavLink
             key={to}
             to={to}
@@ -285,13 +281,17 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
                     `html[data-glass] .glass-bar .text-pale` 那段），索性去掉。
                     现在选中 / 未选中靠三样区分：颜色、字重，以及**线性换实心**
                     （指示条已经把「选中」这件事指出来了，图标再换实心是第二道）。 */}
-                <span className="relative">
-                  {isActive && IconOn ? (
+                <span className="relative flex h-[21px] w-[21px] items-center justify-center">
+                  {emoji ? (
+                    <span className="text-[1.1rem] leading-none" aria-hidden="true">
+                      {emoji}
+                    </span>
+                  ) : isActive && IconOn ? (
                     <IconOn className="h-[21px] w-[21px]" />
                   ) : (
                     <Icon className="h-[21px] w-[21px]" />
                   )}
-                  <UnreadDot show={to === '/messages' && unread > 0} />
+                  <UnreadBadge count={to === '/messages' ? unread : 0} />
                 </span>
                 <span className={isActive ? 'font-medium' : ''}>{label}</span>
               </>
