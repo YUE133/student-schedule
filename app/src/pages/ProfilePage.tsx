@@ -192,7 +192,7 @@ export default function ProfilePage() {
           </div>
           <div className="text-right">
             <div className="text-[1.5rem] font-bold leading-none tabular-nums text-ink">{points}</div>
-            <div className="mt-1 text-[0.6875rem] text-muted">当前修为</div>
+            <div className="mt-1 text-[0.6875rem] text-muted">当前积分</div>
           </div>
         </div>
 

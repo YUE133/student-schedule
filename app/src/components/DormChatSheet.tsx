@@ -38,7 +38,16 @@ export default function DormChatSheet({
         const r = await dormApi.listMessages(dorm.id, initial ? undefined : lastAt.current || undefined)
         if (!alive || !r.messages.length) return
         lastAt.current = r.messages[r.messages.length - 1].createdAt
-        setMessages((prev) => (initial ? r.messages : [...prev, ...r.messages]))
+        // ⚠️ 按 id 去重，不能只靠 createdAt 游标：MySQL DATETIME 是秒级精度，
+        //    同一秒里的多条消息用 `created_at > lastAt` 过滤会漏（或被时区格式坑到
+        //    把旧消息带回来），表现为「发一条消息后每隔几秒冒出一堆一模一样的」。
+        //    游标只负责「尽量少拉」，去重负责「绝不重复」。
+        setMessages((prev) => {
+          if (initial) return r.messages
+          const seen = new Set(prev.map((m) => m.id))
+          const add = r.messages.filter((m) => !seen.has(m.id))
+          return add.length ? [...prev, ...add] : prev
+        })
       } catch {
         /* 轮询失败静默，下一次再试 */
       } finally {

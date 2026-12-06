@@ -192,6 +192,9 @@ router.delete("/api/admin/import-tasks/:id", admin.importRemove);
 router.get("/api/admin/routes", admin.routeList);
 router.patch("/api/admin/routes/:id", admin.routePatch);
 
+// 寝室长看板：所有寝室 + 本周值日统计（不返回照片）
+router.get("/api/admin/dorms", admin.dormList);
+
 // 站内信：发送 / 列表（按批次聚合）/ 撤回
 // ⚠️ 撤回用 DELETE 是对的 —— 参数在路径上，不需要请求体（见 admin.cjs 文件头约束 2）
 router.get("/api/admin/messages", admin.messageList);

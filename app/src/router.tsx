@@ -282,6 +282,10 @@ export const router = createHashRouter([
             path: 'messages',
             lazy: async () => ({ Component: (await import('@/pages/admin/AdminMessagesPage')).default }),
           },
+          {
+            path: 'dorms',
+            lazy: async () => ({ Component: (await import('@/pages/admin/AdminDormsPage')).default }),
+          },
         ],
       },
       {

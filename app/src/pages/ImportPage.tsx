@@ -909,7 +909,7 @@ export default function ImportPage() {
       )}
 
       {step === 'done' && (
-        <p className="mt-3 text-center text-[0.75rem] text-muted">当前修为 {points} 分</p>
+        <p className="mt-3 text-center text-[0.75rem] text-muted">当前积分 {points} 分</p>
       )}
     </div>
   )

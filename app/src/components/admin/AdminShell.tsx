@@ -45,6 +45,7 @@ const ADMIN_TABS = [
   { to: '/admin/classes', label: '班级管理', Icon: IconShield, adminOnly: true },
   { to: '/admin/deeds', label: '善举审核', Icon: IconHeart, adminOnly: true },
   { to: '/admin/content', label: '内容管理', Icon: IconList, adminOnly: true },
+  { to: '/admin/dorms', label: '寝室看板', Icon: IconGrid, adminOnly: true },
   // 「站内信」放最后 —— 前面几个是「看数据、管人、审内容」的日常巡检，
   // 这个是有事才去一次的（发通知）。运维后台的惯例是把低频动作放末尾
   { to: '/admin/messages', label: '站内信', Icon: IconMail },

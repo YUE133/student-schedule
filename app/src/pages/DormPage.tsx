@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import PageHeader from '@/components/PageHeader'
 import Sheet from '@/components/Sheet'
 import DormChatSheet from '@/components/DormChatSheet'
+import DormConsoleSheet from '@/components/DormConsoleSheet'
 import DormSwapSheet from '@/components/DormSwapSheet'
 import { IconCheck, IconTrash } from '@/components/Icons'
 import { useDormStore } from '@/store/useDormStore'
@@ -33,6 +34,7 @@ export default function DormPage() {
   const [reviewFor, setReviewFor] = useState<DutyCheck | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
+  const [consoleOpen, setConsoleOpen] = useState(false)
 
   useEffect(() => {
     void load()
@@ -57,6 +59,15 @@ export default function DormPage() {
         back="/profile"
         action={
           <div className="-mr-1 flex items-center gap-1">
+            {dorm.myRole === 'owner' && (
+              <button
+                type="button"
+                onClick={() => setConsoleOpen(true)}
+                className="flex h-9 items-center rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
+              >
+                控制台
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setChatOpen(true)}
@@ -98,6 +109,7 @@ export default function DormPage() {
       )}
       {scheduleOpen && <ScheduleSheet dorm={dorm} onClose={() => setScheduleOpen(false)} />}
       {reviewFor && <ReviewSheet check={reviewFor} onClose={() => setReviewFor(null)} />}
+      {consoleOpen && <DormConsoleSheet dorm={dorm} onClose={() => setConsoleOpen(false)} />}
       {chatOpen && <DormChatSheet dorm={dorm} myUserId={myUserId} onClose={() => setChatOpen(false)} />}
       {swapOpen && <DormSwapSheet dorm={dorm} myUserId={myUserId} onClose={() => setSwapOpen(false)} />}
     </div>

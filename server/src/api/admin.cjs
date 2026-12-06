@@ -1506,6 +1506,51 @@ async function messageRemove(req, { batchId }) {
   return { ok: true, n: r.affectedRows };
 }
 
+/**
+ * 寝室长看板：所有寝室 + 本周值日概况。
+ *
+ * 只给统计，**不返回任何照片内容** —— 值日照片可能拍到寝室内部，管理员看板
+ * 不需要也不应该看。需要看照片的只有本寝室成员（走 /api/dorm/:id）。
+ */
+async function dormList(req) {
+  await auth.requireAdmin(req);
+  const rows = await db.many(`
+    SELECT d.id, d.name, d.invite_code, d.created_at,
+           u.display_name AS owner_name,
+           (SELECT COUNT(*) FROM dorm_members m WHERE m.dorm_id = d.id) AS member_count,
+           (SELECT COUNT(*) FROM duty_checkins c
+             WHERE c.dorm_id = d.id
+               AND c.duty_date BETWEEN DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+                                   AND DATE_ADD(DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY), INTERVAL 6 DAY)
+           ) AS week_checks,
+           (SELECT COUNT(*) FROM duty_checkins c
+             WHERE c.dorm_id = d.id AND c.status = 'rejected'
+               AND c.duty_date BETWEEN DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+                                   AND DATE_ADD(DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY), INTERVAL 6 DAY)
+           ) AS week_rejected,
+           (SELECT COUNT(*) FROM duty_checkins c
+             WHERE c.dorm_id = d.id AND c.status = 'approved') AS total_approved,
+           (SELECT COALESCE(SUM(c.star), 0) FROM duty_checkins c
+             WHERE c.dorm_id = d.id AND c.status = 'approved') AS total_stars
+      FROM dorms d JOIN users u ON u.id = d.owner_id
+     ORDER BY d.created_at DESC
+  `);
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      inviteCode: r.invite_code,
+      ownerName: r.owner_name,
+      memberCount: Number(r.member_count),
+      weekChecks: Number(r.week_checks),
+      weekRejected: Number(r.week_rejected),
+      totalApproved: Number(r.total_approved),
+      totalStars: Number(r.total_stars),
+      createdAt: r.created_at,
+    })),
+  };
+}
+
 module.exports = {
   stats,
   userList,
@@ -1534,4 +1579,5 @@ module.exports = {
   messageList,
   messageSend,
   messageRemove,
+  dormList,
 };

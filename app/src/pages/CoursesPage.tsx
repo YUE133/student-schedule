@@ -197,7 +197,7 @@ export default function CoursesPage() {
                 style={{ width: `${points === 0 ? 0 : Math.max(4, (next?.progress ?? 1) * 100)}%` }}
               />
             </div>
-            <p className="mt-1.5 text-[0.6875rem] text-pale">当前修为 {points} 分</p>
+            <p className="mt-1.5 text-[0.6875rem] text-pale">当前积分 {points} 分</p>
           </div>
         </div>
 

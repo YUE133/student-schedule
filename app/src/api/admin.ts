@@ -24,6 +24,20 @@ export interface Paged<T> {
   truncated: boolean
 }
 
+/** 寝室长看板的一行。只含统计，不含照片内容 */
+export interface AdminDorm {
+  id: string
+  name: string
+  inviteCode: string
+  ownerName: string
+  memberCount: number
+  weekChecks: number
+  weekRejected: number
+  totalApproved: number
+  totalStars: number
+  createdAt: string
+}
+
 export interface AdminUser {
   id: number
   username: string
@@ -425,4 +439,7 @@ export const adminApi = {
   /** 撤回一整批 —— 所有收件人那边的这条消息一起消失。**不可逆** */
   removeMessage: (batchId: string) =>
     request<{ ok: true; n: number }>(`/api/admin/messages/${batchId}`, { method: 'DELETE' }),
+
+  /** 寝室长看板：所有寝室 + 本周值日统计（不含照片） */
+  dormList: () => request<{ items: AdminDorm[] }>('/api/admin/dorms'),
 }

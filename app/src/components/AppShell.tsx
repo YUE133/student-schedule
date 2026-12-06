@@ -10,6 +10,7 @@ import {
   IconHeartFilled,
   IconMail,
   IconMailFilled,
+  IconSettings,
   IconSparkle,
   IconUser,
   IconUserFilled,
@@ -67,6 +68,7 @@ export const TABS: Tab[] = [
   { to: '/deeds', label: '善举', Icon: IconHeart, IconOn: IconHeartFilled, emoji: '❤️' },
   { to: '/messages', label: '消息', Icon: IconMail, IconOn: IconMailFilled, emoji: '✉️' },
   { to: '/profile', label: '我的', Icon: IconUser, IconOn: IconUserFilled, emoji: '👤' },
+  { to: '/settings', label: '设置', Icon: IconSettings, emoji: '⚙️' },
   { to: '/download', label: '下载', Icon: IconDownload, IconOn: IconDownloadFilled, emoji: '⬇️', webOnly: true },
 ]
 

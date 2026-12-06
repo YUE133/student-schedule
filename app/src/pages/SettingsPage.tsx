@@ -125,7 +125,7 @@ export default function SettingsPage() {
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4">
-            <dt className="text-muted">当前修为</dt>
+            <dt className="text-muted">当前积分</dt>
             <dd className="tabular-nums text-ink">{points} 分</dd>
           </div>
         </dl>
