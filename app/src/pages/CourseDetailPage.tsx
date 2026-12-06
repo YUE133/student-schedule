@@ -29,6 +29,7 @@ import {
 } from '@/utils/date'
 import { periodRange } from '@/utils/periods'
 import { POINT_RULES } from '@/utils/points'
+import { removeWeeks } from '@/utils/weeks'
 
 export default function CourseDetailPage() {
   const { id = '' } = useParams()
@@ -46,7 +47,8 @@ export default function CourseDetailPage() {
 
   const [draft, setDraft] = useState(course?.note ?? '')
   const [saved, setSaved] = useState(false)
-  const [adjusting, setAdjusting] = useState(false)
+  /** 「停一段时间」弹层。三个操作现在是详情页上的三个按钮 */
+  const [rangeOpen, setRangeOpen] = useState(false)
 
   if (!course) {
     return (
@@ -108,6 +110,27 @@ export default function CourseDetailPage() {
 
   const onResume = async () => {
     await updateCourse(course.id, { suspended: false })
+  }
+
+  /** 「这周不上」：直接删掉当前周，不弹层 */
+  const onSkipThisWeek = async () => {
+    if (course.schedule.kind !== 'weekly') return
+    const cw = Math.max(1, currentWeek())
+    const { weekRanges, weekType } = removeWeeks(
+      course.schedule.weekRanges,
+      course.schedule.weekType,
+      cw,
+      cw,
+    )
+    if (!weekRanges.length) {
+      if (window.confirm('删掉这一周后就不剩课了，要把这门课标记为停课吗？')) {
+        await updateCourse(course.id, { suspended: true })
+      }
+      return
+    }
+    await updateCourse(course.id, {
+      schedule: { ...course.schedule, weekRanges, weekType },
+    })
   }
 
   const rows: [string, string][] = [
@@ -324,9 +347,14 @@ export default function CourseDetailPage() {
         ) : (
           <>
             {course.schedule.kind === 'weekly' && (
-              <button type="button" className="btn-ghost" onClick={() => setAdjusting(true)}>
-                调整周次
-              </button>
+              <>
+                <button type="button" className="btn-ghost" onClick={() => void onSkipThisWeek()}>
+                  这周不上
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => setRangeOpen(true)}>
+                  停一段时间
+                </button>
+              </>
             )}
             <button type="button" className="btn-ghost" onClick={() => void onSuspend()}>
               本学期不再上
@@ -339,8 +367,8 @@ export default function CourseDetailPage() {
         </button>
       </section>
 
-      {adjusting && (
-        <AdjustWeeksSheet course={course} onClose={() => setAdjusting(false)} />
+      {rangeOpen && (
+        <AdjustWeeksSheet course={course} initialMode="range" onClose={() => setRangeOpen(false)} />
       )}
     </div>
   )

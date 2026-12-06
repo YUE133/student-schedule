@@ -28,16 +28,19 @@ const MODES: { k: Mode; label: string; desc: string }[] = [
 export default function AdjustWeeksSheet({
   course,
   onClose,
+  initialMode = 'week',
 }: {
   course: Course
   onClose: () => void
+  /** 从哪个操作进来：课程页三个按钮分别对应 week / range / suspend */
+  initialMode?: Mode
 }) {
   const updateCourse = useCourseStore((s) => s.updateCourse)
   const sch = course.schedule
 
   // 当前周兜底在 1~MAX_WEEK：学期开始前 currentWeek 可能 ≤ 0，下拉框会空
   const now = Math.min(MAX_WEEK, Math.max(1, currentWeek()))
-  const [mode, setMode] = useState<Mode>('week')
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [week, setWeek] = useState(now)
   const [from, setFrom] = useState(now)
   const [to, setTo] = useState(now)
