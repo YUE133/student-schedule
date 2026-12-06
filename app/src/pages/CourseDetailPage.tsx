@@ -102,9 +102,12 @@ export default function CourseDetailPage() {
 
   /* 「本学期不再上」是停课不是删除：课程、笔记、打卡记录都留着，只是课表里变灰、
      不再提醒、不能打卡，学期内随时能恢复 */
+  /*
+   * ⚠️ 停课不再用 window.confirm：Capacitor 的 WebView 里原生确认框有时不弹
+   *    （或直接返回 false），表现为「点了没反应」。停课本身可随时恢复、没有
+   *    数据风险，直接执行即可。
+   */
   const onSuspend = async () => {
-    if (!window.confirm(`把「${course.title}」标记为本学期停课？\n课程会保留在课表里，之后可以随时恢复。`))
-      return
     await updateCourse(course.id, { suspended: true })
   }
 
@@ -123,9 +126,8 @@ export default function CourseDetailPage() {
       cw,
     )
     if (!weekRanges.length) {
-      if (window.confirm('删掉这一周后就不剩课了，要把这门课标记为停课吗？')) {
-        await updateCourse(course.id, { suspended: true })
-      }
+      // 同样不用 confirm：删到空 = 停课，可随时恢复
+      await updateCourse(course.id, { suspended: true })
       return
     }
     await updateCourse(course.id, {
@@ -367,9 +369,7 @@ export default function CourseDetailPage() {
         </button>
       </section>
 
-      {rangeOpen && (
-        <AdjustWeeksSheet course={course} initialMode="range" onClose={() => setRangeOpen(false)} />
-      )}
+      {rangeOpen && <AdjustWeeksSheet course={course} onClose={() => setRangeOpen(false)} />}
     </div>
   )
 }
