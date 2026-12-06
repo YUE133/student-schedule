@@ -530,3 +530,50 @@ CREATE TABLE duty_checkins (
   CONSTRAINT fk_dc_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
   CONSTRAINT fk_dc_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='值日签到与审核';
+
+-- 换值日：代班（cover）或互换（swap）。每人每周只能发起 1 次，接受后只影响
+-- 指定的那几天，不改每周排班表。寝室长只收知情通知，不参与审批。
+CREATE TABLE duty_swaps (
+  id           VARCHAR(32)     NOT NULL,
+  dorm_id      VARCHAR(32)     NOT NULL,
+  from_user    BIGINT UNSIGNED NOT NULL COMMENT '发起人（原值日生）',
+  to_user      BIGINT UNSIGNED NOT NULL COMMENT '被申请人',
+  from_date    DATE            NOT NULL COMMENT '发起人原本值日的那天',
+  to_date      DATE            NULL COMMENT '互换时对方值日的那天；代班为 NULL',
+  kind         ENUM('cover','swap') NOT NULL DEFAULT 'cover',
+  status       ENUM('pending','accepted','declined','cancelled') NOT NULL DEFAULT 'pending',
+  created_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  responded_at DATETIME        NULL,
+  PRIMARY KEY (id),
+  KEY idx_swap_dorm (dorm_id, status),
+  KEY idx_swap_to (to_user, status),
+  CONSTRAINT fk_sw_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+  CONSTRAINT fk_sw_from FOREIGN KEY (from_user) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_sw_to FOREIGN KEY (to_user) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='换值日申请';
+
+-- 寝室群聊。照片存 body（base64），每群最多 20 张，周报生成后清空。
+CREATE TABLE dorm_messages (
+  id         VARCHAR(32)     NOT NULL,
+  dorm_id    VARCHAR(32)     NOT NULL,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  kind       ENUM('text','photo') NOT NULL DEFAULT 'text',
+  body       MEDIUMTEXT      NOT NULL COMMENT '文字内容或照片 base64',
+  created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_dmsg_dorm (dorm_id, created_at),
+  CONSTRAINT fk_dmsg_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+  CONSTRAINT fk_dmsg_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='寝室群聊（临时，周报后清空）';
+
+-- 周报。每个寝室每周一条，生成后作为历史保留（照片另由清理任务处理）。
+CREATE TABLE duty_reports (
+  id          VARCHAR(32)  NOT NULL,
+  dorm_id     VARCHAR(32)  NOT NULL,
+  week_start  DATE         NOT NULL COMMENT '该周的周一',
+  content     JSON         NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_report_week (dorm_id, week_start),
+  CONSTRAINT fk_dr_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='值日周报';

@@ -31,6 +31,7 @@ const zlib = require("node:zlib");
 const config = require("./src/config.cjs");
 const app = require("./src/app.cjs");
 const db = require("./src/db.cjs");
+const { startDormJobs } = require("./src/dorm-jobs.cjs");
 
 const PORT = config.port;
 const HOST = config.host;
@@ -232,6 +233,8 @@ async function boot() {
     console.log(`清风润校园 已启动  http://${HOST}:${PORT}/`);
     console.log(`静态根目录：${ROOT}`);
     console.log(`数据库：${config.db.user}@${config.db.host}:${config.db.port}/${config.db.database}`);
+    // 值日定时任务：20:00 提醒 / 周日 22:00 周报 / 周日 23:00 清照片
+    startDormJobs();
   });
 }
 

@@ -264,6 +264,36 @@ export interface DutyCheck {
   createdAt: string
 }
 
+export type SwapKind = 'cover' | 'swap'
+export type SwapStatus = 'pending' | 'accepted' | 'declined' | 'cancelled'
+
+export interface DutySwap {
+  id: string
+  fromUser: number
+  toUser: number
+  fromDate: string
+  toDate: string | null
+  kind: SwapKind
+  status: SwapStatus
+  createdAt: string
+  respondedAt: string | null
+}
+
+export interface DutyRankRow {
+  userId: number
+  stars: number
+  approved: number
+}
+
+export interface DormMessage {
+  id: string
+  userId: number
+  name: string
+  kind: 'text' | 'photo'
+  body: string
+  createdAt: string
+}
+
 export interface Dorm {
   id: string
   name: string
@@ -272,10 +302,14 @@ export interface Dorm {
   myRole: DormRole
   /** 今天 'YYYY-MM-DD' */
   today: string
-  /** 今天值日的 userId 列表 */
+  /** 今天值日的 userId 列表（已算上换值日） */
   todayDuty: number[]
   members: DormMember[]
   schedules: DutySchedule[]
   /** 本周（周一~周日）的值日记录 */
   checks: DutyCheck[]
+  /** 入队中的换值日申请（pending / accepted） */
+  swaps: DutySwap[]
+  /** 本寝室星数排行 */
+  rank: DutyRankRow[]
 }

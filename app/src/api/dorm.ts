@@ -6,7 +6,7 @@
  * 由页面提示「值日需要切换到云端模式」。
  */
 import { request } from './http'
-import type { Dorm } from '@/types'
+import type { Dorm, DormMessage, DutyRankRow, SwapKind } from '@/types'
 
 export interface ScheduleItem {
   weekday: number
@@ -50,4 +50,33 @@ export const dormApi = {
   /** 照片单独取，避免列表带大字段 */
   photos: (id: string, checkinId: string) =>
     request<{ photos: string[] }>(`/api/dorm/${id}/checkins/${checkinId}/photos`),
+
+  /* ── P2 ── */
+
+  createSwap: (
+    id: string,
+    body: { toUserId: number; kind: SwapKind; fromDate: string; toDate?: string },
+  ) => request<Dorm>(`/api/dorm/${id}/swap`, { method: 'POST', body }),
+
+  respondSwap: (id: string, swapId: string, accept: boolean) =>
+    request<Dorm>(`/api/dorm/${id}/swap/respond`, { method: 'POST', body: { swapId, accept } }),
+
+  listMessages: (id: string, after?: string) =>
+    request<{ messages: DormMessage[] }>(`/api/dorm/${id}/messages/list`, {
+      method: 'POST',
+      body: after ? { after } : {},
+    }),
+
+  sendMessage: (id: string, kind: 'text' | 'photo', body: string) =>
+    request<{ messages: DormMessage[] }>(`/api/dorm/${id}/messages`, {
+      method: 'POST',
+      body: { kind, body },
+    }),
+
+  rank: (id: string) => request<{ rank: DutyRankRow[] }>(`/api/dorm/${id}/rank`),
+
+  reports: (id: string) =>
+    request<{ reports: { id: string; weekStart: string; content: unknown; createdAt: string }[] }>(
+      `/api/dorm/${id}/reports`,
+    ),
 }

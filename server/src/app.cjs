@@ -109,6 +109,14 @@ router.post("/api/dorm/:id/review", dorm.review);
 // 照片单独取：列表只发 hasPhotos，避免一次详情带上几十 MB 的 base64
 router.get("/api/dorm/:id/checkins/:checkinId/photos", dorm.photosOf);
 
+// P2：换值日 / 群聊 / 排行 / 周报
+router.post("/api/dorm/:id/swap", dorm.createSwap);
+router.post("/api/dorm/:id/swap/respond", dorm.respondSwap);
+router.post("/api/dorm/:id/messages/list", dorm.listMessages);
+router.post("/api/dorm/:id/messages", dorm.sendMessage);
+router.get("/api/dorm/:id/rank", dorm.rank);
+router.get("/api/dorm/:id/reports", dorm.listReports);
+
 // ── 课程表导入 ──────────────────────────────────────────────
 router.get("/api/import-tasks", imports.list);
 router.post("/api/import-tasks", imports.create);

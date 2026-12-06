@@ -10,7 +10,7 @@
  */
 const db = require("../db.cjs");
 const auth = require("../auth.cjs");
-const { str, int, bad, notFound, newId, HttpError } = require("../http.cjs");
+const { str, int, pick, bad, notFound, newId, HttpError } = require("../http.cjs");
 
 const DORM_NAME_MAX = 50;
 const COMMENT_MAX = 500;
@@ -69,6 +69,46 @@ function todayStr() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/**
+ * 某一天「实际该谁值日」：排班表 + 已接受的换值日覆盖。
+ *
+ * 换值日只影响指定日期，不改每周排班（见 duty_swaps 的注释）。签到校验和
+ * 首页「今日值日」都走这一个函数，避免两处各算一套、对不上。
+ */
+async function dutyUsersOn(dormId, date) {
+  const weekday = new Date(`${date}T00:00:00`).getDay() || 7;
+  const [scheduled, swaps] = await Promise.all([
+    db.many("SELECT user_id FROM duty_schedules WHERE dorm_id = ? AND weekday = ?", [dormId, weekday]),
+    db.many(
+      `SELECT from_user, to_user, from_date, to_date, kind
+         FROM duty_swaps
+        WHERE dorm_id = ? AND status = 'accepted'
+          AND (from_date = ? OR to_date = ?)`,
+      [dormId, date, date],
+    ),
+  ]);
+  const users = new Set(scheduled.map((r) => Number(r.user_id)));
+
+  for (const s of swaps) {
+    const from = Number(s.from_user);
+    const to = Number(s.to_user);
+    if (s.kind === "cover" && dateStr(s.from_date) === date) {
+      users.delete(from);
+      users.add(to);
+    } else if (s.kind === "swap") {
+      if (dateStr(s.from_date) === date) {
+        users.delete(from);
+        users.add(to);
+      }
+      if (dateStr(s.to_date) === date) {
+        users.delete(to);
+        users.add(from);
+      }
+    }
+  }
+  return [...users];
+}
+
 /** 一张照片的合法性：必须是 data:image/... 的 base64，长度受限 */
 function cleanPhotos(input) {
   if (input === undefined) return null;
@@ -105,7 +145,8 @@ async function detail(req, { id }) {
 }
 
 async function summary(dorm, userId) {
-  const [members, schedules, checks] = await Promise.all([
+  const today = todayStr();
+  const [members, schedules, checks, todayDuty, swaps, rankRows] = await Promise.all([
     db.many(
       `SELECT m.user_id, m.role, m.joined_at, u.display_name
          FROM dorm_members m JOIN users u ON u.id = m.user_id
@@ -129,11 +170,25 @@ async function summary(dorm, userId) {
         ORDER BY c.duty_date, c.user_id`,
       [dorm.id],
     ),
+    dutyUsersOn(dorm.id, today),
+    db.many(
+      `SELECT s.id, s.from_user, s.to_user, s.from_date, s.to_date, s.kind, s.status,
+              s.created_at, s.responded_at
+         FROM duty_swaps s
+        WHERE s.dorm_id = ? AND s.status IN ('pending','accepted')
+        ORDER BY s.created_at DESC LIMIT 20`,
+      [dorm.id],
+    ),
+    // 排行：按审核合格累计的星数
+    db.many(
+      `SELECT user_id, SUM(star) AS stars, COUNT(*) AS approved
+         FROM duty_checkins
+        WHERE dorm_id = ? AND status = 'approved'
+        GROUP BY user_id
+        ORDER BY stars DESC`,
+      [dorm.id],
+    ),
   ]);
-
-  const today = todayStr();
-  const weekday = new Date().getDay() || 7; // 周日 0 → 7
-  const todayDuty = schedules.filter((s) => s.weekday === weekday).map((s) => s.user_id);
 
   return {
     id: dorm.id,
@@ -162,6 +217,22 @@ async function summary(dorm, userId) {
       makeup: Boolean(c.makeup),
       hasPhotos: Boolean(c.has_photos),
       createdAt: c.created_at,
+    })),
+    swaps: swaps.map((s) => ({
+      id: s.id,
+      fromUser: Number(s.from_user),
+      toUser: Number(s.to_user),
+      fromDate: dateStr(s.from_date),
+      toDate: s.to_date ? dateStr(s.to_date) : null,
+      kind: s.kind,
+      status: s.status,
+      createdAt: s.created_at,
+      respondedAt: s.responded_at,
+    })),
+    rank: rankRows.map((r) => ({
+      userId: Number(r.user_id),
+      stars: Number(r.stars || 0),
+      approved: Number(r.approved || 0),
     })),
   };
 }
@@ -309,13 +380,9 @@ async function checkin(req, { id }, body) {
   const photos = cleanPhotos(body.photos);
   if (!photos || photos.length === 0) throw bad("请至少上传 1 张照片");
 
-  // 必须是当天排班里的值日生
-  const weekday = new Date(`${date}T00:00:00`).getDay() || 7;
-  const onDuty = await db.one(
-    "SELECT id FROM duty_schedules WHERE dorm_id = ? AND weekday = ? AND user_id = ?",
-    [id, weekday, u.id],
-  );
-  if (!onDuty) throw bad("今天不是你值日");
+  // 必须是当天**实际**值日生 —— 排班 + 已接受的换值日都算
+  const onDuty = await dutyUsersOn(id, date);
+  if (!onDuty.includes(Number(u.id))) throw bad("今天不是你值日");
 
   const exist = await db.one(
     "SELECT id, status FROM duty_checkins WHERE dorm_id = ? AND user_id = ? AND duty_date = ?",
@@ -407,6 +474,237 @@ async function photosOf(req, { id, checkinId }) {
   return { photos: Array.isArray(photos) ? photos : [] };
 }
 
+/* ── P2：换值日 ─────────────────────────────────────────────── */
+
+const SWAP_KINDS = ["cover", "swap"];
+
+/** 本周（周一起）已经发起过几次换值日。每人每周 1 次 */
+async function swapsThisWeek(userId, dormId) {
+  const r = await db.one(
+    `SELECT COUNT(*) AS n FROM duty_swaps
+      WHERE dorm_id = ? AND from_user = ?
+        AND YEARWEEK(created_at, 1) = YEARWEEK(NOW(), 1)`,
+    [dormId, userId],
+  );
+  return Number(r.n || 0);
+}
+
+async function createSwap(req, { id }, body) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+
+  const toUser = int(body, "toUserId", { min: 1 });
+  const kind = pick(body, "kind", SWAP_KINDS, { fallback: "cover" });
+  const fromDate = str(body, "fromDate", { max: 10, label: "值日日期" });
+  const toDate = body.toDate ? str(body, "toDate", { max: 10, label: "互换日期" }) : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) throw bad("日期格式不对");
+
+  const member = await db.one("SELECT user_id FROM dorm_members WHERE dorm_id = ? AND user_id = ?", [id, toUser]);
+  if (!member) throw bad("对方不是本寝室成员");
+  if (toUser === Number(u.id)) throw bad("不能和自己换");
+
+  const myDuty = await dutyUsersOn(id, fromDate);
+  if (!myDuty.includes(Number(u.id))) throw bad("那天不是你值日");
+
+  if (kind === "swap") {
+    if (!toDate) throw bad("互换要选对方的日期");
+    const theirDuty = await dutyUsersOn(id, toDate);
+    if (!theirDuty.includes(toUser)) throw bad("那天不是对方值日");
+  }
+
+  if ((await swapsThisWeek(u.id, id)) >= 1) throw bad("这周已经发起过一次换值日了，下周再试");
+
+  await db.run(
+    `INSERT INTO duty_swaps (id, dorm_id, from_user, to_user, from_date, to_date, kind, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    [newId("sw"), id, u.id, toUser, fromDate, kind === "swap" ? toDate : null, kind],
+  );
+  return detail(req, { id });
+}
+
+async function respondSwap(req, { id }, body) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+
+  const swapId = str(body, "swapId", { max: 32, label: "申请" });
+  const accept = Boolean(body.accept);
+  const row = await db.one(
+    "SELECT * FROM duty_swaps WHERE id = ? AND dorm_id = ? AND status = 'pending'",
+    [swapId, id],
+  );
+  if (!row) throw notFound("这条申请不存在或已处理");
+  if (Number(row.to_user) !== Number(u.id)) throw bad("这条申请不是发给你的");
+
+  await db.run("UPDATE duty_swaps SET status = ?, responded_at = NOW() WHERE id = ?", [
+    accept ? "accepted" : "declined",
+    swapId,
+  ]);
+  return detail(req, { id });
+}
+
+/* ── P2：群聊 ───────────────────────────────────────────────── */
+
+const MSG_TEXT_MAX = 500;
+const MSG_PHOTO_MAX = 20;
+
+async function listMessages(req, { id }, body) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+  const after = body && body.after ? str(body, "after", { max: 40 }) : null;
+
+  const rows = await db.many(
+    after
+      ? `SELECT m.id, m.user_id, m.kind, m.body, m.created_at, u.display_name
+           FROM dorm_messages m JOIN users u ON u.id = m.user_id
+          WHERE m.dorm_id = ? AND m.created_at > ? ORDER BY m.created_at LIMIT 100`
+      : `SELECT m.id, m.user_id, m.kind, m.body, m.created_at, u.display_name
+           FROM dorm_messages m JOIN users u ON u.id = m.user_id
+          WHERE m.dorm_id = ? ORDER BY m.created_at DESC LIMIT 100`,
+    after ? [id, after] : [id],
+  );
+  const list = after ? rows : rows.reverse();
+  return {
+    messages: list.map((m) => ({
+      id: m.id,
+      userId: Number(m.user_id),
+      name: m.display_name,
+      kind: m.kind,
+      body: m.body,
+      createdAt: m.created_at,
+    })),
+  };
+}
+
+async function sendMessage(req, { id }, body) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+
+  const kind = pick(body, "kind", ["text", "photo"], { fallback: "text" });
+  let text = "";
+  if (kind === "text") {
+    text = str(body, "body", { max: MSG_TEXT_MAX, label: "消息" }).trim();
+    if (!text) throw bad("消息不能为空");
+  } else {
+    const photos = cleanPhotos([body.body]);
+    if (!photos || !photos.length) throw bad("照片格式不对");
+    text = photos[0];
+    const cnt = await db.one("SELECT COUNT(*) AS n FROM dorm_messages WHERE dorm_id = ? AND kind = 'photo'", [id]);
+    const over = Number(cnt.n) - MSG_PHOTO_MAX + 1;
+    if (over > 0) {
+      const old = await db.many(
+        "SELECT id FROM dorm_messages WHERE dorm_id = ? AND kind = 'photo' ORDER BY created_at LIMIT ?",
+        [id, over],
+      );
+      for (const o of old) await db.run("DELETE FROM dorm_messages WHERE id = ?", [o.id]);
+    }
+  }
+
+  await db.run("INSERT INTO dorm_messages (id, dorm_id, user_id, kind, body) VALUES (?, ?, ?, ?, ?)", [
+    newId("dm"),
+    id,
+    u.id,
+    kind,
+    text,
+  ]);
+  return listMessages(req, { id }, {});
+}
+
+/* ── P2：排行 ───────────────────────────────────────────────── */
+
+async function rank(req, { id }) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+  const rows = await db.many(
+    `SELECT user_id, SUM(star) AS stars, COUNT(*) AS approved
+       FROM duty_checkins
+      WHERE dorm_id = ? AND status = 'approved'
+      GROUP BY user_id
+      ORDER BY stars DESC`,
+    [id],
+  );
+  return {
+    rank: rows.map((r) => ({
+      userId: Number(r.user_id),
+      stars: Number(r.stars || 0),
+      approved: Number(r.approved || 0),
+    })),
+  };
+}
+
+/* ── P2：周报 ───────────────────────────────────────────────── */
+
+function fmtDate(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function weekStartOf(date) {
+  const d = new Date(`${date}T00:00:00`);
+  const day = d.getDay() || 7;
+  d.setDate(d.getDate() - (day - 1));
+  return fmtDate(d);
+}
+
+async function listReports(req, { id }) {
+  const u = await auth.requireUser(req);
+  await requireMember(u.id, id);
+  const rows = await db.many(
+    "SELECT id, week_start, content, created_at FROM duty_reports WHERE dorm_id = ? ORDER BY week_start DESC LIMIT 12",
+    [id],
+  );
+  return {
+    reports: rows.map((r) => ({
+      id: r.id,
+      weekStart: dateStr(r.week_start),
+      content: typeof r.content === "string" ? JSON.parse(r.content) : r.content,
+      createdAt: r.created_at,
+    })),
+  };
+}
+
+/** 生成本周周报（幂等）。供定时任务和手动补生成调用 */
+async function buildWeeklyReport(dormId, weekStart) {
+  const exist = await db.one("SELECT id FROM duty_reports WHERE dorm_id = ? AND week_start = ?", [dormId, weekStart]);
+  if (exist) return exist.id;
+
+  const end = new Date(`${weekStart}T00:00:00`);
+  end.setDate(end.getDate() + 6);
+  const weekEnd = fmtDate(end);
+
+  const rows = await db.many(
+    `SELECT c.user_id, c.duty_date, c.status, c.star, c.comment, u.display_name
+       FROM duty_checkins c JOIN users u ON u.id = c.user_id
+      WHERE c.dorm_id = ? AND c.duty_date BETWEEN ? AND ?
+      ORDER BY c.duty_date`,
+    [dormId, weekStart, weekEnd],
+  );
+
+  const content = {
+    weekStart,
+    weekEnd,
+    days: rows.map((r) => ({
+      date: dateStr(r.duty_date),
+      userId: Number(r.user_id),
+      name: r.display_name,
+      status: r.status,
+      star: r.star,
+      comment: r.comment,
+    })),
+    approved: rows.filter((r) => r.status === "approved").length,
+    rejected: rows.filter((r) => r.status === "rejected").length,
+    pending: rows.filter((r) => r.status === "pending").length,
+  };
+
+  const id = newId("rp");
+  await db.run("INSERT INTO duty_reports (id, dorm_id, week_start, content) VALUES (?, ?, ?, ?)", [
+    id,
+    dormId,
+    weekStart,
+    JSON.stringify(content),
+  ]);
+  return id;
+}
+
 module.exports = {
   me,
   detail,
@@ -418,4 +716,11 @@ module.exports = {
   checkin,
   review,
   photosOf,
+  createSwap,
+  respondSwap,
+  listMessages,
+  sendMessage,
+  rank,
+  listReports,
+  buildWeeklyReport,
 };

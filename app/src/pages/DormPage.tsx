@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import PageHeader from '@/components/PageHeader'
 import Sheet from '@/components/Sheet'
+import DormChatSheet from '@/components/DormChatSheet'
+import DormSwapSheet from '@/components/DormSwapSheet'
 import { IconCheck, IconTrash } from '@/components/Icons'
 import { useDormStore } from '@/store/useDormStore'
 import { useToastStore } from '@/store/useToastStore'
@@ -29,6 +31,8 @@ export default function DormPage() {
   const [checkinFor, setCheckinFor] = useState<DutyCheck | 'new' | null>(null)
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [reviewFor, setReviewFor] = useState<DutyCheck | null>(null)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [swapOpen, setSwapOpen] = useState(false)
 
   useEffect(() => {
     void load()
@@ -52,13 +56,22 @@ export default function DormPage() {
         subtitle="寝室值日"
         back="/profile"
         action={
-          <button
-            type="button"
-            onClick={() => setScheduleOpen(true)}
-            className="-mr-1 flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
-          >
-            排班
-          </button>
+          <div className="-mr-1 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              className="flex h-9 items-center rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
+            >
+              群聊
+            </button>
+            <button
+              type="button"
+              onClick={() => setScheduleOpen(true)}
+              className="flex h-9 items-center rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
+            >
+              排班
+            </button>
+          </div>
         }
       />
 
@@ -68,8 +81,11 @@ export default function DormPage() {
         myUserId={myUserId}
         onCheckin={(c) => setCheckinFor(c ?? 'new')}
         onReview={(c) => setReviewFor(c)}
+        onSwap={() => setSwapOpen(true)}
       />
+      <SwapInbox dorm={dorm} myUserId={myUserId} />
       <WeekTable dorm={dorm} />
+      <RankSection dorm={dorm} myUserId={myUserId} />
       <WeekChecks dorm={dorm} onReview={(c) => setReviewFor(c)} onViewCheckin={(c) => setCheckinFor(c)} />
       <DangerZone dorm={dorm} />
 
@@ -82,6 +98,8 @@ export default function DormPage() {
       )}
       {scheduleOpen && <ScheduleSheet dorm={dorm} onClose={() => setScheduleOpen(false)} />}
       {reviewFor && <ReviewSheet check={reviewFor} onClose={() => setReviewFor(null)} />}
+      {chatOpen && <DormChatSheet dorm={dorm} myUserId={myUserId} onClose={() => setChatOpen(false)} />}
+      {swapOpen && <DormSwapSheet dorm={dorm} myUserId={myUserId} onClose={() => setSwapOpen(false)} />}
     </div>
   )
 }
@@ -214,11 +232,13 @@ function TodayCard({
   myUserId,
   onCheckin,
   onReview,
+  onSwap,
 }: {
   dorm: Dorm
   myUserId: number
   onCheckin: (c?: DutyCheck) => void
   onReview: (c: DutyCheck) => void
+  onSwap: () => void
 }) {
   const todayChecks = dorm.checks.filter((c) => c.date === dorm.today)
   const names = dorm.todayDuty.map(
@@ -265,6 +285,79 @@ function TodayCard({
         </div>
       ) : (
         <p className="mt-3 text-[0.6875rem] text-pale">今天不用你值日</p>
+      )}
+
+      {iAmOnDuty && (
+        <button type="button" className="mt-3 text-[0.71875rem] text-moss" onClick={onSwap}>
+          今天来不了？申请换人值日
+        </button>
+      )}
+    </section>
+  )
+}
+
+/* ── 换值日收件箱 ─────────────────────────────────────────── */
+
+function SwapInbox({ dorm, myUserId }: { dorm: Dorm; myUserId: number }) {
+  const respondSwap = useDormStore((s) => s.respondSwap)
+  const nameOf = (id: number) => dorm.members.find((m) => m.userId === id)?.name ?? `#${id}`
+  const mine = dorm.swaps.filter((s) => s.toUser === myUserId && s.status === 'pending')
+  if (!mine.length) return null
+
+  return (
+    <section className="card mt-3 border-cinnabar/30 p-4">
+      <p className="text-[0.75rem] font-medium text-cinnabar">有人想和你换值日</p>
+      <div className="mt-2 space-y-2">
+        {mine.map((s) => (
+          <div key={s.id} className="rounded-xl border border-line/70 p-3">
+            <p className="text-[0.75rem] leading-relaxed text-ink">
+              {nameOf(s.fromUser)} 想把 <b>{s.fromDate.slice(5)}</b> 的值日
+              {s.kind === 'cover' ? '交给你' : `和你换 ${s.toDate?.slice(5) ?? ''}`}
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="btn-primary flex-1 py-1.5 text-[0.71875rem]" onClick={() => void respondSwap(s.id, true)}>
+                接受
+              </button>
+              <button type="button" className="btn-ghost flex-1 py-1.5 text-[0.71875rem]" onClick={() => void respondSwap(s.id, false)}>
+                拒绝
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/* ── 排行 ─────────────────────────────────────────────────── */
+
+function RankSection({ dorm, myUserId }: { dorm: Dorm; myUserId: number }) {
+  const nameOf = (id: number) => dorm.members.find((m) => m.userId === id)?.name ?? `#${id}`
+  const rows = [...dorm.rank].sort((a, b) => b.stars - a.stars)
+  return (
+    <section className="card mt-3 overflow-hidden">
+      <h3 className="border-b border-line/60 px-4 py-3 text-[0.8125rem] font-medium text-ink">
+        值日排行 · 按星数
+      </h3>
+      {rows.length === 0 ? (
+        <p className="px-4 py-6 text-center text-[0.75rem] text-muted">还没有人拿到星星</p>
+      ) : (
+        <ol>
+          {rows.map((r, i) => (
+            <li
+              key={r.userId}
+              className={`flex items-center gap-3 px-4 py-2.5 text-[0.78125rem] ${i % 2 ? 'bg-paper/50' : ''}`}
+            >
+              <span className="w-6 shrink-0 text-muted">{i + 1}.</span>
+              <span className="min-w-0 flex-1 truncate text-ink">
+                {nameOf(r.userId)}
+                {r.userId === myUserId && <span className="ml-1 text-[0.6875rem] text-moss">（我）</span>}
+              </span>
+              <span className="shrink-0 text-amber-500">{'★'.repeat(Math.min(r.stars, 8))}</span>
+              <span className="w-10 shrink-0 text-right text-[0.71875rem] text-muted">{r.stars} 星</span>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   )

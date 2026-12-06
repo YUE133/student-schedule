@@ -678,6 +678,75 @@ async function ensureDormTables(conn) {
 }
 
 /**
+ * 幂等补建值日 P2 的三张表：换值日 / 群聊 / 周报。
+ *
+ * 与 ensureDormTables 同一个套路，单独一个函数是因为 P1 的四张表已经上线，
+ * 不能再走「dorms 不存在才建」那个开关。
+ */
+async function ensureDormP2Tables(conn) {
+  const q = async (sql) => {
+    const [[{ n }]] = await conn.query(sql);
+    return n;
+  };
+
+  if (!(await q(`SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='duty_swaps'`))) {
+    await conn.query(`
+      CREATE TABLE duty_swaps (
+        id           VARCHAR(32)     NOT NULL,
+        dorm_id      VARCHAR(32)     NOT NULL,
+        from_user    BIGINT UNSIGNED NOT NULL,
+        to_user      BIGINT UNSIGNED NOT NULL,
+        from_date    DATE            NOT NULL,
+        to_date      DATE            NULL,
+        kind         ENUM('cover','swap') NOT NULL DEFAULT 'cover',
+        status       ENUM('pending','accepted','declined','cancelled') NOT NULL DEFAULT 'pending',
+        created_at   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        responded_at DATETIME        NULL,
+        PRIMARY KEY (id),
+        KEY idx_swap_dorm (dorm_id, status),
+        KEY idx_swap_to (to_user, status),
+        CONSTRAINT fk_sw_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+        CONSTRAINT fk_sw_from FOREIGN KEY (from_user) REFERENCES users (id) ON DELETE CASCADE,
+        CONSTRAINT fk_sw_to FOREIGN KEY (to_user) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='换值日申请'
+    `);
+  }
+
+  if (!(await q(`SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='dorm_messages'`))) {
+    await conn.query(`
+      CREATE TABLE dorm_messages (
+        id         VARCHAR(32)     NOT NULL,
+        dorm_id    VARCHAR(32)     NOT NULL,
+        user_id    BIGINT UNSIGNED NOT NULL,
+        kind       ENUM('text','photo') NOT NULL DEFAULT 'text',
+        body       MEDIUMTEXT      NOT NULL,
+        created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_dmsg_dorm (dorm_id, created_at),
+        CONSTRAINT fk_dmsg_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE,
+        CONSTRAINT fk_dmsg_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='寝室群聊（临时，周报后清空）'
+    `);
+  }
+
+  if (!(await q(`SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='duty_reports'`))) {
+    await conn.query(`
+      CREATE TABLE duty_reports (
+        id          VARCHAR(32)  NOT NULL,
+        dorm_id     VARCHAR(32)  NOT NULL,
+        week_start  DATE         NOT NULL,
+        content     JSON         NOT NULL,
+        created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uk_report_week (dorm_id, week_start),
+        CONSTRAINT fk_dr_dorm FOREIGN KEY (dorm_id) REFERENCES dorms (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='值日周报'
+    `);
+  }
+  ok("值日 P2 表已就绪");
+}
+
+/**
  * 幂等补建 messages 表（站内信）。
  *
  * 与 ensureCourseChecksTable 同一个套路：老库（--keep / --reset）走到这里补建，
@@ -838,6 +907,7 @@ async function main() {
   // 寝室值日四张表：dorms / dorm_members / duty_schedules / duty_checkins。
   // 老库（--keep）在这里补建；接口一旦上线缺表就是 500。
   await ensureDormTables(conn);
+  await ensureDormP2Tables(conn);
 
   // 同理：新代码发信时 INSERT 带了 to_new_users，注册补发也要 SELECT 它，
   // 老库没这列就是 Unknown column → 管理员发信 / 新用户注册全 500。

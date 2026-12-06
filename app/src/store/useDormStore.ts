@@ -29,6 +29,14 @@ interface DormState {
     star?: number
     comment?: string
   }) => Promise<boolean>
+
+  createSwap: (body: {
+    toUserId: number
+    kind: 'cover' | 'swap'
+    fromDate: string
+    toDate?: string
+  }) => Promise<boolean>
+  respondSwap: (swapId: string, accept: boolean) => Promise<boolean>
 }
 
 export const useDormStore = create<DormState>()((set, get) => ({
@@ -100,6 +108,24 @@ export const useDormStore = create<DormState>()((set, get) => ({
     const cur = get().dorm
     if (!cur) return false
     const d = await guarded(() => dormApi.review(cur.id, body))
+    if (!d) return false
+    set({ dorm: d })
+    return true
+  },
+
+  createSwap: async (body) => {
+    const cur = get().dorm
+    if (!cur) return false
+    const d = await guarded(() => dormApi.createSwap(cur.id, body))
+    if (!d) return false
+    set({ dorm: d })
+    return true
+  },
+
+  respondSwap: async (swapId, accept) => {
+    const cur = get().dorm
+    if (!cur) return false
+    const d = await guarded(() => dormApi.respondSwap(cur.id, swapId, accept))
     if (!d) return false
     set({ dorm: d })
     return true
