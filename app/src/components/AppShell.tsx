@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type FC } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode, type FC } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconCalendar,
@@ -17,7 +17,6 @@ import {
 } from './Icons'
 import MessageDialog, { useStartupMessage } from './MessageDialog'
 import FreshTabBar from './FreshTabBar'
-import FeatureTour, { shouldShowTour } from './FeatureTour'
 import { BRAND } from '@/brand'
 import { clearAll } from '@/store/bootstrap'
 import { useMessageStore } from '@/store/useMessageStore'
@@ -486,13 +485,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
    */
   const mainPad = style === 'fresh' ? 'pb-28' : 'pb-24'
 
-  /*
-   * 每个版本首次启动的更新介绍。惰性初始化里读 localStorage —— 首帧就决定挂不挂，
-   * 不能放在 effect 里，否则用户会先看到一帧页面再被过场盖住。
-   * 「看过」的标记由 FeatureTour 自己写（跳过和看完都算）。
-   */
-  const [tourOpen, setTourOpen] = useState(() => shouldShowTour())
-
   return (
     <div className="app-shell min-h-app">
       <SideNav tabs={tabs} />
@@ -510,10 +502,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
            过场底下（过场是 z-80），用户看不到却在返回时发现红点没了。
            演示关掉之后 `tourOpen` 变 false，这一块自然补上。
       */}
-      {popup && !tourOpen && <MessageDialog message={popup} onClose={ack} />}
-
-      {/* 版本更新介绍。z-index 比站内信（Sheet 的 z-50）和 Toast（z-60）都高 */}
-      {tourOpen && <FeatureTour onDone={() => setTourOpen(false)} />}
+      {popup && <MessageDialog message={popup} onClose={ack} />}
     </div>
   )
 }

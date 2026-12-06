@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
@@ -7,6 +7,7 @@ import GlassCanvas from './components/GlassCanvas'
 import PermissionGate from './components/PermissionGate'
 import SplashGate from './components/SplashGate'
 import ToastHost from './components/ToastHost'
+import UpdateShowcase, { shouldShowShowcase } from './components/UpdateShowcase'
 import { keepAliveAvailable, setKeepAliveVisible } from './native/keepAlive'
 import { useEffectStore } from './store/useEffectStore'
 import { router } from './router'
@@ -146,6 +147,8 @@ function useDragElastic() {
 export default function App() {
   useTapRipple()
   useDragElastic()
+  /** 新版本第一次打开：先播更新演示（仅安卓端，看完或跳过后记版本） */
+  const [showcase, setShowcase] = useState(shouldShowShowcase)
   useEffect(() => {
     if (started) return
     started = true
@@ -280,6 +283,7 @@ export default function App() {
         毫无反应。它自己的 z-[60] 保证压在弹层和演示之上。
       */}
       <ToastHost />
+      {showcase && <UpdateShowcase onClose={() => setShowcase(false)} />}
     </PermissionGate>
   )
 }
