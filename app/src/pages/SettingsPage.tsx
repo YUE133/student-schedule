@@ -23,7 +23,7 @@ import { useModeStore } from '@/data/mode'
 import { clearAll } from '@/store/bootstrap'
 import { useCourseStore } from '@/store/useCourseStore'
 import { useDeedStore } from '@/store/useDeedStore'
-import { useEffectStore } from '@/store/useEffectStore'
+import { MOTION_LEVELS, useEffectStore } from '@/store/useEffectStore'
 import { usePhotoStore } from '@/store/usePhotoStore'
 import { LEAD_OPTIONS, useReminderStore } from '@/store/useReminderStore'
 import { useRouteStore } from '@/store/useRouteStore'
@@ -56,6 +56,8 @@ export default function SettingsPage() {
 
   const tapEffect = useEffectStore((s) => s.tapEffect)
   const setTapEffect = useEffectStore((s) => s.setTapEffect)
+  const motionLevel = useEffectStore((s) => s.motionLevel)
+  const setMotionLevel = useEffectStore((s) => s.setMotionLevel)
 
   const remindOn = useReminderStore((s) => s.on)
   const remindLead = useReminderStore((s) => s.lead)
@@ -243,12 +245,39 @@ export default function SettingsPage() {
             ✨
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.8125rem] text-ink">点触光效</span>
+            <span className="block text-[0.8125rem] text-ink">交互动效</span>
             <span className="mt-0.5 block text-[0.71875rem] text-muted">
-              {tapEffect ? '按下按钮时，从手指位置扩散一圈光晕' : '已关闭，按下只有缩放反馈'}
+              {tapEffect ? '按下有光晕，拖动按钮会沿拖动方向拉伸' : '已关闭，按下只有缩放反馈'}
             </span>
           </span>
-          <Switch checked={tapEffect} onChange={setTapEffect} label="点触光效" />
+          <Switch checked={tapEffect} onChange={setTapEffect} label="交互动效" />
+        </div>
+
+        <div
+          className={`mt-3.5 border-t border-line/60 pt-3 ${
+            tapEffect ? '' : 'pointer-events-none opacity-40'
+          }`}
+        >
+          <p className="label">动效强度</p>
+          <div className="flex flex-wrap gap-2">
+            {MOTION_LEVELS.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                onClick={() => setMotionLevel(m.value)}
+                className={`rounded-full border px-3 py-1.5 text-[0.75rem] transition ${
+                  motionLevel === m.value
+                    ? 'border-moss bg-moss text-white'
+                    : 'border-line/70 text-muted'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.6875rem] leading-relaxed text-pale">
+            影响按下光晕的大小，以及按住按钮拖动时的拉伸幅度。
+          </p>
         </div>
       </section>
 

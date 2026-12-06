@@ -627,7 +627,8 @@
  *    任何祖先都不可能再成为它的包含块（见 `components/Sheet.tsx`）。
  */
 .animate-rise {
-  animation: rise 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* OriginOS 7 弹性动效：结尾带一点过冲再回落，页面进入有「弹」的感觉 */
+  animation: rise 0.38s cubic-bezier(0.2, 1.25, 0.3, 1);
 }
 
 /* 打卡成功的涟漪 */
@@ -1089,8 +1090,8 @@ html[data-glx='on'] [data-glx-slab] {
  * ========================================================================== */
 .qf-ripple {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: calc(12px * var(--qf-motion-factor, 1));
+  height: calc(12px * var(--qf-motion-factor, 1));
   border-radius: 50%;
   pointer-events: none;
   transform: translate(-50%, -50%) scale(0);
@@ -1118,4 +1119,24 @@ html[data-glx='on'] [data-glx-slab] {
   .qf-ripple {
     display: none;
   }
+}
+
+
+/* ==========================================================================
+ * 卡片弹性（OriginOS 7 弹性动效）
+ *
+ * 只作用于**可点击**的卡片（button.card / a.card），静态容器不动。按下时
+ * 轻微缩小，松手用同一条弹性曲线回弹。
+ * ========================================================================== */
+button.card,
+a.card {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1.15),
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+button.card:active,
+a.card:active {
+  transform: scale(0.985);
 }

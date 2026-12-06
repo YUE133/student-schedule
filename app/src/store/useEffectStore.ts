@@ -10,6 +10,16 @@ import { create } from 'zustand'
  * 存 localStorage：纯本机偏好，不需要同步服务器。
  */
 const KEY = 'qf-tap-effect'
+const KEY_LEVEL = 'qf-motion-level'
+
+export type MotionLevel = 'soft' | 'normal' | 'strong'
+
+/** 三档动效强度。系数同时作用于光晕大小和拖拽拉伸幅度 */
+export const MOTION_LEVELS: { value: MotionLevel; label: string; desc: string }[] = [
+  { value: 'soft', label: '柔和', desc: '幅度小，更克制' },
+  { value: 'normal', label: '自然', desc: '默认' },
+  { value: 'strong', label: '明显', desc: '拉伸和光晕更大' },
+]
 
 function read(): boolean {
   try {
@@ -19,10 +29,22 @@ function read(): boolean {
   }
 }
 
+function readLevel(): MotionLevel {
+  try {
+    const v = localStorage.getItem(KEY_LEVEL)
+    return v === 'soft' || v === 'strong' ? v : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
+
 interface EffectState {
-  /** 点触光效：按下按钮时扩散光晕 */
+  /** 点触光效 / 拖拽形变的总开关 */
   tapEffect: boolean
   setTapEffect: (v: boolean) => void
+  /** 动效强度：柔和 / 自然 / 明显 */
+  motionLevel: MotionLevel
+  setMotionLevel: (v: MotionLevel) => void
 }
 
 export const useEffectStore = create<EffectState>()((set) => ({
@@ -34,5 +56,14 @@ export const useEffectStore = create<EffectState>()((set) => ({
       /* 存不了就只在本次生效 */
     }
     set({ tapEffect: v })
+  },
+  motionLevel: readLevel(),
+  setMotionLevel: (v) => {
+    try {
+      localStorage.setItem(KEY_LEVEL, v)
+    } catch {
+      /* 同上 */
+    }
+    set({ motionLevel: v })
   },
 }))

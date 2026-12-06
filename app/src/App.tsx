@@ -26,6 +26,13 @@ let started = false
  */
 function useTapRipple() {
   const enabled = useEffectStore((s) => s.tapEffect)
+  const level = useEffectStore((s) => s.motionLevel)
+  const factor = level === 'strong' ? 1.6 : level === 'soft' ? 0.6 : 1
+
+  // 光晕大小由 CSS 变量控制，强度档位只改这一个数
+  useEffect(() => {
+    document.documentElement.style.setProperty('--qf-motion-factor', String(factor))
+  }, [factor])
 
   useEffect(() => {
     if (!enabled) return
@@ -53,8 +60,74 @@ function useTapRipple() {
   }, [enabled])
 }
 
+/**
+ * OriginOS 7 的「拖拽形变」：按住按钮往某个方向拖，按钮沿拖动方向拉伸
+ * （像被手指拽住的软胶），松手弹性回弹。
+ *
+ * 和点触光效共用同一个开关（设置页的「点触光效」）。只作用于 `.btn` ——
+ * 课表卡片、值日卡片有自己的滑动手势，全局套形变会和它们抢 transform。
+ *
+ * 形变算法：先把坐标系转到拖动方向，沿该方向 scaleX 拉长、垂直方向 scaleY
+ * 压扁一点，再转回来。最大拉伸 12%、最大压扁 7%，离手后 450ms 弹性复位。
+ */
+function useDragElastic() {
+  const enabled = useEffectStore((s) => s.tapEffect)
+  const level = useEffectStore((s) => s.motionLevel)
+  const factor = level === 'strong' ? 1.6 : level === 'soft' ? 0.6 : 1
+
+  useEffect(() => {
+    if (!enabled) return
+
+    let active: { el: HTMLElement; sx: number; sy: number; id: number } | null = null
+
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null
+      const el = t?.closest('.btn') as HTMLElement | null
+      if (!el) return
+      active = { el, sx: e.clientX, sy: e.clientY, id: e.pointerId }
+      el.style.transition = 'none'
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!active || e.pointerId !== active.id) return
+      const dx = e.clientX - active.sx
+      const dy = e.clientY - active.sy
+      const dist = Math.hypot(dx, dy)
+      if (dist < 3) return
+
+      const k = Math.min(dist * 0.0012 * factor, 0.12 * factor)
+      const ang = (Math.atan2(dy, dx) * 180) / Math.PI
+      active.el.style.transform =
+        `rotate(${ang}deg) scaleX(${1 + k}) scaleY(${1 - k * 0.6}) rotate(${-ang}deg)`
+    }
+
+    const onUp = () => {
+      if (!active) return
+      const el = active.el
+      el.style.transition = 'transform 0.45s cubic-bezier(0.2, 1.4, 0.3, 1)'
+      el.style.transform = ''
+      window.setTimeout(() => {
+        if (el) el.style.transition = ''
+      }, 500)
+      active = null
+    }
+
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('pointermove', onMove, true)
+    document.addEventListener('pointerup', onUp, true)
+    document.addEventListener('pointercancel', onUp, true)
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('pointermove', onMove, true)
+      document.removeEventListener('pointerup', onUp, true)
+      document.removeEventListener('pointercancel', onUp, true)
+    }
+  }, [enabled, factor])
+}
+
 export default function App() {
   useTapRipple()
+  useDragElastic()
   useEffect(() => {
     if (started) return
     started = true
