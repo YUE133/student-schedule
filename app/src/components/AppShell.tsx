@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type FC } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconCalendar,
   IconCalendarFilled,
@@ -247,6 +247,88 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
     return () => window.clearTimeout(timer)
   }, [activeIdx])
 
+  /*
+   * 跟随指尖：按住 Tab 栏拖动时，水珠实时跟手；滑到哪一格就切到哪一格。
+   * 松手后吞掉这次 click，避免又把按下的那一格再切一次。
+   */
+  const nav = useNavigate()
+  const barRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{
+    id: number
+    startX: number
+    moved: boolean
+    lastX: number
+    lastT: number
+    /** 平滑后的速度，px/ms */
+    speed: number
+  } | null>(null)
+  const suppressClick = useRef(false)
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    dragRef.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      moved: false,
+      lastX: e.clientX,
+      lastT: performance.now(),
+      speed: 0,
+    }
+  }
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d || d.id !== e.pointerId) return
+    const bar = barRef.current
+    const drop = dropRef.current
+    if (!bar || !drop) return
+
+    const dx = e.clientX - d.startX
+    if (!d.moved && Math.abs(dx) < 6) return
+    d.moved = true
+
+    // 速度：用指数平滑，避免单帧抖动让拉伸忽大忽小
+    const now = performance.now()
+    const dt = Math.max(1, now - d.lastT)
+    const v = Math.abs(e.clientX - d.lastX) / dt
+    d.speed = d.speed * 0.65 + v * 0.35
+    d.lastX = e.clientX
+    d.lastT = now
+
+    const rect = bar.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
+
+    // 拖动期间接管指示条：禁用 CSS 过渡，直接写 left / transform。
+    // 拉伸 = 位移贡献 + 速度贡献：滑得越快，水珠被扯得越长。
+    drop.classList.remove('tab-drop--moving')
+    drop.style.transition = 'none'
+    drop.style.left = `${ratio * 100}%`
+    const k = Math.min(Math.abs(dx) * 0.002 + d.speed * 0.45, 0.65)
+    drop.style.transform = `translateX(-50%) scaleX(${1 + k}) scaleY(${1 - k * 0.3})`
+
+    // 滑到哪格切哪格
+    const idx = Math.min(tabs.length - 1, Math.max(0, Math.floor(ratio * tabs.length)))
+    const target = tabs[idx]
+    if (target && target.to !== tabs[activeIdx]?.to) nav(target.to)
+  }
+
+  const endDrag = () => {
+    const d = dragRef.current
+    if (!d) return
+    dragRef.current = null
+    if (d.moved) suppressClick.current = true
+
+    const drop = dropRef.current
+    if (!drop) return
+    // 松手吸附的速度也跟手速走：快滑 → 180ms 干脆吸附；慢滑 → 380ms 柔和归位
+    const dur = d.speed > 0.8 ? 180 : d.speed > 0.3 ? 260 : 380
+    drop.style.transition = `left ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1), transform ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1)`
+    drop.style.left = ''
+    drop.style.transform = ''
+    window.setTimeout(() => {
+      if (drop) drop.style.transition = ''
+    }, dur + 60)
+  }
+
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 wide:hidden"
@@ -260,8 +342,20 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
            也别加 `shadow-*` 工具类（会把胶囊的外阴影整个替掉）。
       */}
       <div
+        ref={barRef}
         className="tab-capsule pointer-events-auto flex w-full max-w-md"
         style={{ '--drop-x': dropX, '--tab-count': n } as CSSProperties}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={(e) => {
+          if (suppressClick.current) {
+            e.preventDefault()
+            e.stopPropagation()
+            suppressClick.current = false
+          }
+        }}
       >
         {/*
           指示条。**唯一**的选中指示器 —— 四个 NavLink 只负责变色和字重。

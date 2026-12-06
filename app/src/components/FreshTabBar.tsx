@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useMessageStore } from '@/store/useMessageStore'
 import UnreadBadge from './UnreadBadge'
 import type { Tab } from './AppShell'
@@ -53,12 +53,92 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     return () => window.clearTimeout(timer)
   }, [activeIdx])
 
+  /*
+   * 跟随指尖：按住底栏拖动，水珠实时跟手，滑到哪格切哪格；
+   * 拉伸和松手吸附的速度都跟手指滑动的快慢走。
+   */
+  const nav = useNavigate()
+  const barRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{
+    id: number
+    startX: number
+    moved: boolean
+    lastX: number
+    lastT: number
+    speed: number
+  } | null>(null)
+  const suppressClick = useRef(false)
+
+  /** 指示块正常位置（和 JSX 里的 style 一致） */
+  const thumbLeft = () => `calc(0.375rem + (100% - 0.75rem) * ${(activeIdx + 0.5) / n})`
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    dragRef.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      moved: false,
+      lastX: e.clientX,
+      lastT: performance.now(),
+      speed: 0,
+    }
+  }
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d || d.id !== e.pointerId) return
+    const bar = barRef.current
+    const thumb = thumbRef.current
+    if (!bar || !thumb) return
+
+    const dx = e.clientX - d.startX
+    if (!d.moved && Math.abs(dx) < 6) return
+    d.moved = true
+
+    const now = performance.now()
+    const dt = Math.max(1, now - d.lastT)
+    const v = Math.abs(e.clientX - d.lastX) / dt
+    d.speed = d.speed * 0.65 + v * 0.35
+    d.lastX = e.clientX
+    d.lastT = now
+
+    const rect = bar.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
+
+    thumb.classList.remove('fresh-tabs__thumb--moving')
+    thumb.style.transition = 'none'
+    thumb.style.left = `${ratio * 100}%`
+    const k = Math.min(Math.abs(dx) * 0.002 + d.speed * 0.45, 0.65)
+    thumb.style.transform = `translate(-50%, -50%) scaleX(${1 + k}) scaleY(${1 - k * 0.3})`
+
+    const idx = Math.min(tabs.length - 1, Math.max(0, Math.floor(ratio * tabs.length)))
+    const target = tabs[idx]
+    if (target && target.to !== tabs[activeIdx]?.to) nav(target.to)
+  }
+
+  const endDrag = () => {
+    const d = dragRef.current
+    if (!d) return
+    dragRef.current = null
+    if (d.moved) suppressClick.current = true
+
+    const thumb = thumbRef.current
+    if (!thumb) return
+    const dur = d.speed > 0.8 ? 180 : d.speed > 0.3 ? 260 : 380
+    thumb.style.transition = `left ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1), transform ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1)`
+    thumb.style.left = thumbLeft()
+    thumb.style.transform = ''
+    window.setTimeout(() => {
+      if (thumb) thumb.style.transition = ''
+    }, dur + 60)
+  }
+
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 wide:hidden"
       style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}
     >
       <div
+        ref={barRef}
         className="fresh-tabs pointer-events-auto w-full max-w-md"
         style={
           {
@@ -66,6 +146,17 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
             '--tab-count': n,
           } as CSSProperties
         }
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={(e) => {
+          if (suppressClick.current) {
+            e.preventDefault()
+            e.stopPropagation()
+            suppressClick.current = false
+          }
+        }}
       >
         <span
           ref={thumbRef}
