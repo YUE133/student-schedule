@@ -231,6 +231,15 @@ async function patch(req, { id }, body) {
     params.push(pick(body, "color", COURSE_COLORS, { required: false, fallback: null }));
   }
 
+  /*
+   * 停课标记：`false` 是合法值（= 恢复上课），不能用 `if (body.suspended)` 判 ——
+   * 那会把「恢复上课」当成没传，课程永远停在停课状态。
+   */
+  if (body.suspended !== undefined) {
+    sets.push("suspended = ?");
+    params.push(body.suspended ? 1 : 0);
+  }
+
   if (body.schedule !== undefined) {
     // 十列整批重写。**不能只写用户改到的那几个** —— schedule 是一个判别联合，
     // 从 weekly 改成 once（或反过来）时，旧的 weekday/start_at 必须被一起置空，

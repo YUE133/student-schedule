@@ -55,7 +55,7 @@ export default function CourseItem({
            掉一堆帧，而亮度变化是免费的。 */
         className={`glass relative flex items-center gap-3 rounded-card border border-line/70 py-3 pl-3.5 transition hover:border-moss/30 hover:bg-white/75 active:brightness-[.98] ${
           canCheck ? 'pr-14' : 'pr-3.5'
-        }`}
+        } ${course.suspended ? 'opacity-60' : ''}`}
       >
         {/* 课程色条。列表里不整块铺渐变 —— 白玻璃卡是列表的阅读底色，
             整块染色会把课程名和时间的对比度一起拉下去 */}
@@ -69,6 +69,7 @@ export default function CourseItem({
             <span className="tag text-white" style={courseBlockStyle(course)}>
               {course.category}
             </span>
+            {course.suspended && <span className="tag bg-line/50 text-muted">已停课</span>}
             {showState && state === '已完成' && (
               <span className="tag bg-moss/10 text-moss">已完成</span>
             )}

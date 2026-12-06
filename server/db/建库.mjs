@@ -82,10 +82,10 @@ if (!DB.password) {
 //    `yzn`，那既是个真实学生账号又是公开口令，等于把一个人的课表交给了所有人。
 const DEMO = {
   username: (process.env.DEMO_USER || "demo").toLowerCase(),
-  // 演示账号的显示名。线上那条旧名字（"张三"）靠下面「演示账号」那段的同步
+  // 演示账号的显示名。线上那条旧名字（"岳振南"）靠下面「演示账号」那段的同步
   // 语句收敛过来 —— 光改这里的默认值只对**新建**的库生效。
   displayName: process.env.DEMO_NAME || "演示账号",
-  password: process.env.DEMO_PASSWORD || "demo123456",
+  password: process.env.DEMO_PASSWORD || "qingfeng2026",
 };
 
 // 管理后台账号。
@@ -526,6 +526,36 @@ async function ensureCourseColorColumn(conn) {
 }
 
 /**
+ * 补 courses.suspended —— 「本学期停课」标记。
+ *
+ * 与 ensureCourseColorColumn 同一套路：老库走 ALTER，全新库由 schema.sql 建表时
+ * 带上。默认 0（未停课），已有课程不需要回填 —— 只有用户主动点「本学期不再上」
+ * 才会写 1。
+ */
+async function ensureCourseSuspendedColumn(conn) {
+  const [[{ n: hasTable }]] = await conn.query(
+    `SELECT COUNT(*) AS n FROM information_schema.TABLES
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses'`,
+  );
+  if (!hasTable) return; // 全新库：schema.sql 已经带着这列建好了
+
+  const [rows] = await conn.query(
+    `SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses'`,
+  );
+  const have = new Set(rows.map((r) => r.c));
+  if (have.has("suspended")) return; // 有了，静默通过
+
+  const after = have.has("color") ? " AFTER `color`" : "";
+  await conn.query(
+    "ALTER TABLE `courses` ADD COLUMN `suspended` TINYINT(1) NOT NULL DEFAULT 0 " +
+      "COMMENT '1=本学期停课'" +
+      after,
+  );
+  ok("courses 补列：suspended");
+}
+
+/**
  * 建「课程按天打卡」表 course_checks。
  *
  * 这是本仓库**第一个幂等建表**函数 —— 前面几个都是补列。理由与它们相同：线上库
@@ -708,6 +738,9 @@ async function main() {
 
   // 同理：新代码的 create / patch 都会写 color 列，库里没有就是 Unknown column
   await ensureCourseColorColumn(conn);
+
+  // 同理：patch 写 suspended、list / get 读它，库里没有就是 Unknown column
+  await ensureCourseSuspendedColumn(conn);
 
   // 同理：新代码的 list / get 都 SELECT 这张表、check-in 往它 INSERT，
   // 库里没有就是 `Table 'course_checks' doesn't exist` → 每个鉴权请求 500。

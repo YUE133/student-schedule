@@ -90,6 +90,9 @@ function course(row, checkedDates) {
   // 可选字段：为 null 时不输出，保持前端 `note?: string` 的语义
   // color 同理：NULL = 自动分配，前端拿不到字段就按课程名哈希
   if (row.color) out.color = row.color;
+  // 停课标记**始终输出**（包括 false）：前端把「有这字段且为 true」当作停课，
+  // 漏发 false 会让旧前端把 undefined 当 false —— 结果一样，但调试时更糊。
+  out.suspended = Boolean(row.suspended);
   if (row.note) out.note = row.note;
   if (row.done !== null && row.done !== undefined) out.done = Boolean(row.done);
   if (row.route_id) out.routeId = row.route_id;

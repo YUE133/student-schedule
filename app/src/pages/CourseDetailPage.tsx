@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import AdjustWeeksSheet from '@/components/AdjustWeeksSheet'
 import PageHeader from '@/components/PageHeader'
 import {
   IconArrowRight,
@@ -39,11 +40,13 @@ export default function CourseDetailPage() {
   const checkIn = useCourseStore((s) => s.checkIn)
   const cancelCheckIn = useCourseStore((s) => s.cancelCheckIn)
   const removeCourse = useCourseStore((s) => s.removeCourse)
+  const updateCourse = useCourseStore((s) => s.updateCourse)
   const routes = useRouteStore((s) => s.routes)
   const pointLog = useUserStore((s) => s.pointLog)
 
   const [draft, setDraft] = useState(course?.note ?? '')
   const [saved, setSaved] = useState(false)
+  const [adjusting, setAdjusting] = useState(false)
 
   if (!course) {
     return (
@@ -95,6 +98,18 @@ export default function CourseDetailPage() {
     if (await removeCourse(course.id)) goBack(nav, '/courses')
   }
 
+  /* 「本学期不再上」是停课不是删除：课程、笔记、打卡记录都留着，只是课表里变灰、
+     不再提醒、不能打卡，学期内随时能恢复 */
+  const onSuspend = async () => {
+    if (!window.confirm(`把「${course.title}」标记为本学期停课？\n课程会保留在课表里，之后可以随时恢复。`))
+      return
+    await updateCourse(course.id, { suspended: true })
+  }
+
+  const onResume = async () => {
+    await updateCourse(course.id, { suspended: false })
+  }
+
   const rows: [string, string][] = [
     ['授课教师', course.teacher],
     ['上课地点', course.place],
@@ -144,6 +159,7 @@ export default function CourseDetailPage() {
           {course.source === 'imported' && (
             <span className="tag bg-line/50 text-muted">课表导入</span>
           )}
+          {course.suspended && <span className="tag bg-line/50 text-muted">已停课</span>}
           {course.schedule.kind === 'once' && (
             <span
               className={`tag ${
@@ -251,7 +267,7 @@ export default function CourseDetailPage() {
 
       {/* 操作 */}
       <section className="mt-3 flex flex-wrap gap-2">
-        {course.schedule.kind === 'once' && (
+        {!course.suspended && course.schedule.kind === 'once' && (
           <button
             type="button"
             className={course.done ? 'btn-ghost' : 'btn-primary'}
@@ -262,7 +278,7 @@ export default function CourseDetailPage() {
           </button>
         )}
         {/* 周期性课程：按天「确认上完」。四态，见下面每个分支的注释 */}
-        {course.schedule.kind === 'weekly' &&
+        {!course.suspended && course.schedule.kind === 'weekly' &&
           (weekDate === null ? (
             /* ① 本周没有这节课（放假，或周次不覆盖这一周）—— 禁用而不是隐藏，
                让用户知道「不是不能打卡，是这周本来就没课」 */
@@ -300,11 +316,32 @@ export default function CourseDetailPage() {
               {weekDateLabel}才上这门课
             </button>
           ))}
+        {course.suspended ? (
+          <button type="button" className="btn-primary" onClick={() => void onResume()}>
+            <IconCheck className="h-4 w-4" />
+            恢复上课
+          </button>
+        ) : (
+          <>
+            {course.schedule.kind === 'weekly' && (
+              <button type="button" className="btn-ghost" onClick={() => setAdjusting(true)}>
+                调整周次
+              </button>
+            )}
+            <button type="button" className="btn-ghost" onClick={() => void onSuspend()}>
+              本学期不再上
+            </button>
+          </>
+        )}
         <button type="button" className="btn-ghost text-cinnabar" onClick={onRemove}>
           <IconTrash className="h-4 w-4" />
           从课表移除
         </button>
       </section>
+
+      {adjusting && (
+        <AdjustWeeksSheet course={course} onClose={() => setAdjusting(false)} />
+      )}
     </div>
   )
 }

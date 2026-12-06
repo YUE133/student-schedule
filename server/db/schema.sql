@@ -72,12 +72,12 @@ CREATE TABLE classes (
 --  二、用户与会话
 -- =============================================================
 
--- 前端原本把用户名硬编码成 '张三'，没有 User 实体。
+-- 前端原本把用户名硬编码成 '岳振南'，没有 User 实体。
 -- 多人场景必须新建这张表。
 CREATE TABLE users (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username      VARCHAR(64)     NOT NULL              COMMENT '登录名，用学号',
-  display_name  VARCHAR(64)     NOT NULL              COMMENT '显示名，如「张三」',
+  display_name  VARCHAR(64)     NOT NULL              COMMENT '显示名，如「岳振南」',
   password_hash VARCHAR(255)    NOT NULL              COMMENT 'scrypt 格式，见 auth.cjs',
   -- ⚠️ 加新的角色只能**追加在末尾**。ENUM 的值是按顺序号存进行里的，
   --    一旦重排，所有已有用户的角色会集体错位（线上库靠 建库.mjs --keep 的
@@ -198,6 +198,9 @@ CREATE TABLE courses (
   category      ENUM('理论','案例','实践','微党课','专业课') NOT NULL,
   -- 课表色块配色。NULL = 还没手选，前端按课程名自动分配（老数据 / 导入课程）
   color         VARCHAR(16)   NULL COMMENT 'blue/green/purple/orange；NULL=自动',
+  -- 「本学期不再上」= 停课：课程数据保留、仍出现在课表里（灰色），
+  -- 但不参与提醒、不能打卡，详情页可一键恢复。与删除区分开。
+  suspended     TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '1=本学期停课',
   source        ENUM('manual','imported') NOT NULL DEFAULT 'manual',
 
   -- ── 多态判别列 ──

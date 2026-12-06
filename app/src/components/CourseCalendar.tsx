@@ -319,7 +319,7 @@ function CalendarCourseBlock({
       }}
       className={`relative block min-w-0 select-none overflow-hidden rounded-md px-1 py-1 text-white shadow-sm transition [-webkit-touch-callout:none] hover:brightness-105 active:scale-[.98] sm:rounded-lg sm:px-1.5 sm:py-1.5 ${
         pressed ? 'brightness-95 ring-2 ring-white/80' : ''
-      }`}
+      } ${course.suspended ? 'opacity-50' : ''}`}
       style={courseBlockStyle(course)}
     >
       <div className="line-clamp-3 break-words pr-2 text-[0.625rem] font-semibold leading-[1.2] sm:line-clamp-2 sm:text-[0.6875rem]">

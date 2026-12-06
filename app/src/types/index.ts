@@ -61,6 +61,11 @@ export interface Course {
    * 不需要回填数据库。
    */
   color?: CourseColor | null
+  /**
+   * 本学期停课（「本学期不再上」）。课程数据保留、课表里灰色显示，
+   * 不参与课前提醒、不能打卡；详情页可一键恢复。
+   */
+  suspended?: boolean
   source: 'manual' | 'imported'
   schedule: Schedule
   note?: string

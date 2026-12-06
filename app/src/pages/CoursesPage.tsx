@@ -238,7 +238,7 @@ export default function CoursesPage() {
                       to={`/courses/${c.id}`}
                       className={`flex items-center gap-3 rounded-lg py-1.5 pl-1 transition hover:bg-moss/[.04] ${
                         can ? 'pr-9' : 'pr-1'
-                      }`}
+                      } ${c.suspended ? 'opacity-60' : ''}`}
                     >
                       <span className="w-[46px] shrink-0 text-[0.71875rem] tabular-nums text-muted">
                         {startLabel(c)}
@@ -591,7 +591,7 @@ function WeekGrid({
                               to={`/courses/${c.id}`}
                               className={`block rounded-md py-1 text-white transition hover:brightness-[.97] ${
                                 can ? 'pl-1.5 pr-6' : 'px-1.5'
-                              }`}
+                              } ${c.suspended ? 'opacity-50' : ''}`}
                               style={courseBlockStyle(c)}
                             >
                               <div className="truncate text-[0.6875rem] font-medium leading-tight">

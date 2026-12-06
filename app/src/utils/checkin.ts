@@ -17,6 +17,7 @@ export function checkBlockedReason(
   week: number,
   thisWeek: number,
 ): string | null {
+  if (c.suspended) return '这门课已停课，不需要打卡'
   if (week !== thisWeek) return '只能给本周的课程打卡'
   if (c.schedule.kind !== 'weekly') return '一次性活动请在详情页标记完成'
   if (date > fmtDate(new Date(), '-')) return '还没到上课那天'

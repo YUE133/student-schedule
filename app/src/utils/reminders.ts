@@ -45,6 +45,9 @@ const DAY_MS = 86400000
  * `leadMinutes` 是提前量（用户可在设置里调），默认由调用方给 20。
  */
 export function buildReminders(courses: Course[], leadMinutes: number, now = Date.now()): Reminder[] {
+  // 停课（本学期不再上）的课程不排提醒 —— 它还在课表里只是给人看，不会真的上课。
+  // 放在函数最前面统一过滤，后面所有分支都不用再各判一次。
+  courses = courses.filter((c) => !c.suspended)
   const lead = Math.max(0, Math.round(leadMinutes)) * 60000
   const until = now + HORIZON_DAYS * DAY_MS
   const out: Reminder[] = []

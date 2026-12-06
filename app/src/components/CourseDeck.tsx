@@ -448,7 +448,9 @@ export default function CourseDeck({
                  brightness 是同一个理由。改用一层厚一点的白底顶上。
                  touch-none：这一块上**不滚页面**。上下滑也是打卡手势的一部分，
                  留着原生滚动就会「想打卡结果把页面滚走了」 */
-              className="deck-card absolute inset-0 flex touch-none select-none flex-col overflow-hidden rounded-card border border-line/70 bg-white/90 p-5 shadow-[0_10px_30px_-12px_rgba(30,43,39,.28)]"
+              className={`deck-card absolute inset-0 flex touch-none select-none flex-col overflow-hidden rounded-card border border-line/70 bg-white/90 p-5 shadow-[0_10px_30px_-12px_rgba(30,43,39,.28)] ${
+                c.suspended ? 'opacity-60' : ''
+              }`}
               onPointerDown={top ? onDown : undefined}
               onPointerMove={top ? onMove : undefined}
               onPointerUp={top ? () => void onUp(c) : undefined}

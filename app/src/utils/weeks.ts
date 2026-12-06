@@ -116,6 +116,37 @@ export function countWeeks(rs: WeekRange[], t: WeekType): number {
 }
 
 /**
+ * 从课表的周次集合里**挖掉**一段 `[from, to]`（含两端）。
+ *
+ * 用于「这周不上」「从第 X 周停到第 Y 周」：先把集合展开成具体周次、过滤掉被挖的
+ * 那一段，再折回连续段。`1-16` 挖掉第 8 周会得到 `[[1,7],[9,16]]`。
+ *
+ * ⚠️ 返回的 `weekType` 一律是 `'all'`：单双周已经并入具体周次（`odd + 1-16`
+ *    展开后只剩奇数周），保留 `odd` 会让「展开后的奇数周」再被筛一次，
+ *    语义重复且容易出错。用户看到的是精确周次，这就够了。
+ *
+ * 结果可能为空数组（整段都被挖掉）—— 调用方必须处理，提示用户改为停课/删除。
+ */
+export function removeWeeks(
+  ranges: WeekRange[],
+  weekType: WeekType,
+  from: number,
+  to: number,
+): { weekRanges: WeekRange[]; weekType: WeekType } {
+  const lo = Math.min(from, to)
+  const hi = Math.max(from, to)
+  const remain = expandWeeks(ranges, weekType).filter((w) => w < lo || w > hi)
+
+  const out: WeekRange[] = []
+  for (const w of remain) {
+    const last = out[out.length - 1]
+    if (last && w === last[1] + 1) last[1] = w
+    else out.push([w, w])
+  }
+  return { weekRanges: out, weekType: 'all' }
+}
+
+/**
  * 两门周课的上课周次是否相交。
  *
  * 展开成具体周次再求交，而不是「外框相交 + 单双周相容」那种近似 ——
