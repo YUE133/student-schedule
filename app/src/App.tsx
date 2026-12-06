@@ -8,6 +8,7 @@ import PermissionGate from './components/PermissionGate'
 import SplashGate from './components/SplashGate'
 import ToastHost from './components/ToastHost'
 import { keepAliveAvailable, setKeepAliveVisible } from './native/keepAlive'
+import { useEffectStore } from './store/useEffectStore'
 import { router } from './router'
 import { startUp } from './store/bootstrap'
 import { useToastStore } from './store/useToastStore'
@@ -16,7 +17,44 @@ import { canGoBack, runBack } from './utils/back'
 /** StrictMode 下 effect 会跑两遍，用个模块级开关挡掉重复的启动请求 */
 let started = false
 
+/**
+ * OriginOS 7 点触光效：按下任何按钮 / .btn / role=button 时，从手指位置
+ * 扩散一圈光晕。用**事件委托**挂在 document 上，整个应用只挂一次 ——
+ * 逐个按钮加 onPointerDown 既改不完，也会被内联样式覆盖。
+ *
+ * 开关在设置页（useEffectStore.tapEffect），关掉后监听直接不注册。
+ */
+function useTapRipple() {
+  const enabled = useEffectStore((s) => s.tapEffect)
+
+  useEffect(() => {
+    if (!enabled) return
+
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null
+      const el = t?.closest('button, .btn, [role="button"]') as HTMLElement | null
+      if (!el) return
+
+      // 光晕用绝对定位，宿主必须是定位祖先；overflow 要裁成按钮的圆角
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
+      el.style.overflow = 'hidden'
+
+      const rect = el.getBoundingClientRect()
+      const span = document.createElement('span')
+      span.className = 'qf-ripple'
+      span.style.left = `${e.clientX - rect.left}px`
+      span.style.top = `${e.clientY - rect.top}px`
+      el.appendChild(span)
+      window.setTimeout(() => span.remove(), 620)
+    }
+
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  }, [enabled])
+}
+
 export default function App() {
+  useTapRipple()
   useEffect(() => {
     if (started) return
     started = true

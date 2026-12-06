@@ -254,23 +254,62 @@
      */
     transition: --lit 0.4s ease;
   }
+  /*
+   * 按钮：参照 vivo OriginOS 7 的官方按钮形态 ——
+   *   · 大圆角（14px，不是原来的 8px）
+   *   · 主按钮走**纵向渐变**（顶部略亮、底部略深）+ 内高光，像一整块被光照到的材质
+   *   · 外阴影很浅，按下时**收紧并略微下沉**（scale .96），松开回弹
+   *   · 次按钮是半透明白 + 细边框 + 极浅阴影，悬停变纯白
+   *
+   * 全站四十多个按钮都吃这两个类，改这里就够了；页面里手写的文字按钮
+   * （群聊 / 排班 / 控制台）另行处理，不硬套。
+   */
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium
-           transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply relative inline-flex items-center justify-center gap-1.5 overflow-hidden rounded-[0.875rem] px-4 py-2 text-[0.8125rem] font-medium
+           transition-[transform,box-shadow,background-color,filter] duration-200
+           active:scale-[.96] disabled:pointer-events-none disabled:opacity-40;
+    /* OriginOS 7 的「弹性」：按下带一点过冲，松开回弹。用自定义曲线而不是 ease-out */
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1.15);
+    -webkit-tap-highlight-color: transparent;
   }
   .btn-primary {
-    @apply btn bg-moss text-white hover:bg-moss/90;
+    @apply btn text-white;
+    background-image: linear-gradient(180deg, #3b7d68 0%, #2f6b57 55%, #28604e 100%);
+    box-shadow:
+      0 4px 12px -3px rgb(var(--qf-moss) / 0.45),
+      inset 0 1px 0 rgb(255 255 255 / 0.18);
+  }
+  .btn-primary:hover {
+    filter: brightness(1.06);
+  }
+  .btn-primary:active {
+    box-shadow:
+      0 2px 6px -3px rgb(var(--qf-moss) / 0.4),
+      inset 0 1px 0 rgb(255 255 255 / 0.1);
   }
   .btn-ghost {
-    @apply btn border border-line bg-white/60 text-ink hover:bg-white;
+    @apply btn text-ink;
+    background-color: rgb(255 255 255 / 0.72);
+    border: 1px solid rgb(var(--qf-line) / 0.8);
+    box-shadow:
+      0 2px 8px -3px rgb(30 43 39 / 0.14),
+      inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+  .btn-ghost:hover {
+    background-color: #fff;
+    box-shadow:
+      0 3px 10px -3px rgb(30 43 39 / 0.16),
+      inset 0 1px 0 rgb(255 255 255 / 0.8);
   }
   .tag {
     @apply inline-flex items-center rounded-full px-2 py-[3px] text-[0.6875rem] leading-none;
   }
   .field {
-    @apply w-full rounded-lg border border-line bg-white/70 px-3 py-2 text-sm
-           outline-none transition placeholder:text-pale focus:border-moss/60
+    @apply w-full rounded-[0.75rem] border border-line/80 bg-white/80 px-3 py-2 text-sm
+           outline-none transition-[border-color,box-shadow,background-color] duration-200
+           placeholder:text-pale focus:border-moss/60 focus:bg-white
            focus:ring-2 focus:ring-moss/10;
+    box-shadow: inset 0 1px 2px rgb(30 43 39 / 0.04);
   }
   .label {
     @apply mb-1.5 block text-[0.78125rem] font-medium text-muted;
@@ -1037,3 +1076,46 @@ html[data-glx='on'] [data-glx-slab] {
  * ──────────────────────────────────────────────────────────────────────────
  */
 
+
+/* ==========================================================================
+ * OriginOS 7 点触光效（2026-12）
+ *
+ * 光晕从**手指位置**向外扩散，而不是从按钮中心 —— 这是 OS7 官方发布会里
+ * 「点按和划动都有自然的光影回应」那句的具体形态。由 App.tsx 的 useTapRipple
+ * 在 pointerdown 时插入，开关在设置页。
+ *
+ * 放在无层区（不在 @layer 里）是故意的：它要压在按钮的背景和文字之上，
+ * 又只负责自己这一层，不需要被 utilities 层覆盖。
+ * ========================================================================== */
+.qf-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 0.5) 0%,
+    rgb(255 255 255 / 0.16) 45%,
+    transparent 70%
+  );
+  animation: qf-ripple 560ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes qf-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(18);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-ripple {
+    display: none;
+  }
+}

@@ -23,6 +23,7 @@ import { useModeStore } from '@/data/mode'
 import { clearAll } from '@/store/bootstrap'
 import { useCourseStore } from '@/store/useCourseStore'
 import { useDeedStore } from '@/store/useDeedStore'
+import { useEffectStore } from '@/store/useEffectStore'
 import { usePhotoStore } from '@/store/usePhotoStore'
 import { LEAD_OPTIONS, useReminderStore } from '@/store/useReminderStore'
 import { useRouteStore } from '@/store/useRouteStore'
@@ -52,6 +53,9 @@ export default function SettingsPage() {
 
   const appVersion = useUpdateStore((s) => s.installed?.versionName ?? '')
   const loadInstalled = useUpdateStore((s) => s.loadInstalled)
+
+  const tapEffect = useEffectStore((s) => s.tapEffect)
+  const setTapEffect = useEffectStore((s) => s.setTapEffect)
 
   const remindOn = useReminderStore((s) => s.on)
   const remindLead = useReminderStore((s) => s.lead)
@@ -231,6 +235,22 @@ export default function SettingsPage() {
            App 用户够得着，不必再放第三份。
       */}
       <BackgroundPicker />
+
+      {/* 交互效果：OriginOS 7「光影美学」的点触光效，可自由开关 */}
+      <section className="card mt-3 p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-moss/10 text-[1rem]">
+            ✨
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.8125rem] text-ink">点触光效</span>
+            <span className="mt-0.5 block text-[0.71875rem] text-muted">
+              {tapEffect ? '按下按钮时，从手指位置扩散一圈光晕' : '已关闭，按下只有缩放反馈'}
+            </span>
+          </span>
+          <Switch checked={tapEffect} onChange={setTapEffect} label="点触光效" />
+        </div>
+      </section>
 
       {/*
         课程提醒。开关和提前量都在这张卡里**直接可控**，不再套一层子页面 ——

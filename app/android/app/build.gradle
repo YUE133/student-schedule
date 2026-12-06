@@ -33,8 +33,8 @@ android {
         //    忘了递增 = App 永远不提示更新；强行装也会被系统拒（"应用未安装"）。
         //    发布用的 dist/download/latest.json 会**从这个文件解析**这两个值，
         //    不在别处手写第二份（见 scripts/发布APK.mjs）。
-        versionCode 25
-        versionName "3.2"
+        versionCode 27
+        versionName "3.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

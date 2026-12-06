@@ -70,13 +70,6 @@ export default function DormPage() {
             )}
             <button
               type="button"
-              onClick={() => setChatOpen(true)}
-              className="flex h-9 items-center rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
-            >
-              群聊
-            </button>
-            <button
-              type="button"
               onClick={() => setScheduleOpen(true)}
               className="flex h-9 items-center rounded-full px-2.5 text-[0.78125rem] text-muted transition hover:bg-white/80 hover:text-ink"
             >
@@ -87,6 +80,26 @@ export default function DormPage() {
       />
 
       <DormSummary dorm={dorm} />
+
+      {/* 寝室群聊入口：放在寝室信息卡下面，做成和「我的」页消息中心同款卡片，
+          不再是标题栏里那个不起眼的文字按钮 */}
+      <button
+        type="button"
+        onClick={() => setChatOpen(true)}
+        className="card mt-3 flex w-full items-center gap-3 p-4 text-left transition hover:bg-white/70"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-moss/10 text-[1.25rem]">
+          💬
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.84375rem] font-medium text-ink">寝室群聊</span>
+          <span className="mt-0.5 block text-[0.71875rem] text-muted">
+            和室友说说话 · 文字和照片都能发
+          </span>
+        </span>
+        <span className="shrink-0 text-[0.9375rem] text-pale">→</span>
+      </button>
+
       <TodayCard
         dorm={dorm}
         myUserId={myUserId}
@@ -300,8 +313,12 @@ function TodayCard({
       )}
 
       {iAmOnDuty && (
-        <button type="button" className="mt-3 text-[0.71875rem] text-moss" onClick={onSwap}>
-          今天来不了？申请换人值日
+        <button
+          type="button"
+          className="btn-ghost mt-3 w-full justify-center py-2 text-[0.78125rem]"
+          onClick={onSwap}
+        >
+          🔄 今天来不了？申请换人值日
         </button>
       )}
     </section>
