@@ -150,6 +150,22 @@ html[data-style='fresh'] .glass-bar {
   pointer-events: none;
 }
 
+.fresh-tabs__thumb--moving {
+  animation: tab-drop-stretch 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes tab-drop-stretch {
+  0% {
+    transform: translate(-50%, -50%) scaleX(0.82);
+  }
+  55% {
+    transform: translate(-50%, -50%) scaleX(1.1);
+  }
+  100% {
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+}
+
 /*
  * 未选中文字的对比度。经典版靠 `html[data-glass] … .text-pale` 那条修正，
  * 清新版没有玻璃，`text-pale` 在纯白上只有 2:1 左右 —— 这里直接指定 muted。

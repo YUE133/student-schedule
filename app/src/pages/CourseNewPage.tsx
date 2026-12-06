@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import CourseColorPicker from '@/components/CourseColorPicker'
 import CourseFields, { type CourseFieldValue } from '@/components/CourseFields'
@@ -7,7 +7,7 @@ import { IconCheck } from '@/components/Icons'
 import { useCourseStore } from '@/store/useCourseStore'
 import { CATEGORIES, type Category, type CourseColor } from '@/types'
 import { goBack } from '@/utils/back'
-import { WEEK_NAMES } from '@/utils/date'
+import { WEEK_NAMES, currentWeek } from '@/utils/date'
 import { bellOf, periodEnd, periodStart } from '@/utils/periods'
 import { normalizeRanges } from '@/utils/weeks'
 
@@ -36,9 +36,18 @@ const EMPTY: CourseFieldValue = {
  */
 export default function CourseNewPage() {
   const nav = useNavigate()
+  const [params] = useSearchParams()
   const addCourse = useCourseStore((s) => s.addCourse)
 
-  const [draft, setDraft] = useState<CourseFieldValue>(EMPTY)
+  /**
+   * 「本周加课」入口带 `?week=this` 进来：周次默认只填当前这一周，
+   * 剩下的字段用户照常填。普通「添加」还是默认 1~16 周。
+   */
+  const thisWeekOnly = params.get('week') === 'this'
+  const cw = Math.max(1, currentWeek())
+  const [draft, setDraft] = useState<CourseFieldValue>(() =>
+    thisWeekOnly ? { ...EMPTY, weekRanges: [[cw, cw]] } : EMPTY,
+  )
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY)
   /** undefined = 自动（按课程名分配）。明确选一档才落库 */
   const [color, setColor] = useState<CourseColor | undefined>(undefined)

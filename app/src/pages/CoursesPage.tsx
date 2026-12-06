@@ -12,7 +12,6 @@ import {
   IconChevronRight,
   IconGrid,
   IconList,
-  IconPlus,
   IconScan,
   IconSparkle,
 } from '@/components/Icons'
@@ -122,14 +121,15 @@ export default function CoursesPage() {
         subtitle={`第 ${week} 周 · 周${WEEK_NAMES[todayWeekday - 1]} ${fmtDate(today, '/')}`}
         action={
           <div className="flex items-center gap-2">
+            <button type="button" className="btn-ghost !px-3" onClick={() => nav('/courses/new')}>
+              添加
+            </button>
             <button
               type="button"
               className="btn-ghost !px-3"
-              aria-label="手动添加课程"
-              onClick={() => nav('/courses/new')}
+              onClick={() => nav('/courses/new?week=this')}
             >
-              <IconPlus className="h-4 w-4" />
-              <span className="hidden sm:inline">手动添加</span>
+              本周加课
             </button>
             <button type="button" className="btn-primary" onClick={() => nav('/courses/import')}>
               <IconScan className="h-4 w-4" />

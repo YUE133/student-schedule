@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useState, type CSSProperties, type ReactNode, type FC } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type FC } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   IconCalendar,
@@ -232,6 +232,21 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
   /** 指示条中心的位置。用百分比，省得知道胶囊有多宽 */
   const dropX = `${((activeIdx + 0.5) * 100) / n}%`
 
+  /*
+   * 切换 Tab 时给指示条加一次「拉伸」动画（缩 → 拉长 → 回弹），模拟水珠滑动。
+   * 每次 activeIdx 变化都先移除再强制重排，否则连续切换只有第一次能触发。
+   */
+  const dropRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = dropRef.current
+    if (!el) return
+    el.classList.remove('tab-drop--moving')
+    void el.offsetWidth
+    el.classList.add('tab-drop--moving')
+    const timer = window.setTimeout(() => el.classList.remove('tab-drop--moving'), 420)
+    return () => window.clearTimeout(timer)
+  }, [activeIdx])
+
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 wide:hidden"
@@ -254,7 +269,7 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
 
           ⚠️ 它必须排在 NavLink 前面（同层叠里靠 DOM 顺序分先后，谁在后面谁在上）。
         */}
-        <span className="tab-drop" aria-hidden="true" />
+        <span ref={dropRef} className="tab-drop" aria-hidden="true" />
 
         {tabs.map(({ to, label, Icon, IconOn, emoji }) => (
           <NavLink

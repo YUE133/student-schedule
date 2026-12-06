@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useMessageStore } from '@/store/useMessageStore'
 import UnreadBadge from './UnreadBadge'
@@ -41,6 +41,18 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     tabs.findIndex((t) => pathname === t.to || pathname.startsWith(t.to + '/')),
   )
 
+  // 切换 Tab 时指示块做一次「缩 → 拉长 → 回弹」的水珠动画
+  const thumbRef = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = thumbRef.current
+    if (!el) return
+    el.classList.remove('fresh-tabs__thumb--moving')
+    void el.offsetWidth
+    el.classList.add('fresh-tabs__thumb--moving')
+    const timer = window.setTimeout(() => el.classList.remove('fresh-tabs__thumb--moving'), 420)
+    return () => window.clearTimeout(timer)
+  }, [activeIdx])
+
   return (
     <nav
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 wide:hidden"
@@ -56,6 +68,7 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
         }
       >
         <span
+          ref={thumbRef}
           className="fresh-tabs__thumb"
           aria-hidden="true"
           /*
