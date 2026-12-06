@@ -273,6 +273,8 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
       lastT: performance.now(),
       speed: 0,
     }
+    // 捕获指针：手指滑出底栏也继续收到 move/up，不会中途丢事件
+    barRef.current?.setPointerCapture?.(e.pointerId)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {

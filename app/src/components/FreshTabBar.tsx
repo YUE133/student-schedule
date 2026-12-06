@@ -81,6 +81,8 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
       lastT: performance.now(),
       speed: 0,
     }
+    // 捕获指针：手指滑出底栏也继续收到 move/up，不会中途丢事件
+    barRef.current?.setPointerCapture?.(e.pointerId)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -125,7 +127,8 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     if (!thumb) return
     const dur = d.speed > 0.8 ? 180 : d.speed > 0.3 ? 260 : 380
     thumb.style.transition = `left ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1), transform ${dur}ms cubic-bezier(0.22, 0.9, 0.3, 1)`
-    thumb.style.left = thumbLeft()
+    // 清掉 inline left，交给容器上的 --thumb-left（React 已经更新到目标格）
+    thumb.style.left = ''
     thumb.style.transform = ''
     window.setTimeout(() => {
       if (thumb) thumb.style.transition = ''
@@ -144,6 +147,8 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
           {
             // 指示块的宽度按格数算，见 fresh.css 里 .fresh-tabs__thumb
             '--tab-count': n,
+            // 指示块的水平位置（0.375rem 是胶囊左右内边距，见 fresh.css）
+            '--thumb-left': thumbLeft(),
           } as CSSProperties
         }
         onPointerDown={onPointerDown}
@@ -158,18 +163,12 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
           }
         }}
       >
-        <span
-          ref={thumbRef}
-          className="fresh-tabs__thumb"
-          aria-hidden="true"
-          /*
-           * 0.375rem 是胶囊的左右内边距：指示块要在**内容区**里居中，
-           * 而不是从内边距盒的左边起算（见 fresh.css 里 --tab-count 那段）
-           */
-          style={{
-            left: `calc(0.375rem + (100% - 0.75rem) * ${(activeIdx + 0.5) / n})`,
-          }}
-        />
+        {/*
+          位置走容器上的 `--thumb-left` 变量，不用内联 style.left ——
+          拖动时 JS 会写 inline left，React 每次切换重渲染若再写 style.left
+          就会把跟手的位置重置掉（「拖到一半跳回去」就是它）。
+        */}
+        <span ref={thumbRef} className="fresh-tabs__thumb" aria-hidden="true" />
 
         {tabs.map(({ to, label, Icon, IconOn, emoji }) => (
           <NavLink

@@ -371,6 +371,8 @@
    */
   .tab-capsule {
     position: relative;
+    /* 水平拖动交给 JS，垂直滚动照常 */
+    touch-action: pan-y;
     /* 立一个层叠上下文，否则下面那个 z-index:-1 的 ::before 会掉到页面背景底下 */
     z-index: 0;
     border-radius: 999px;
