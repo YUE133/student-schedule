@@ -259,10 +259,40 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
     moved: boolean
     lastX: number
     lastT: number
-    /** 平滑后的速度，px/ms */
     speed: number
   } | null>(null)
   const suppressClick = useRef(false)
+  /**
+   * 形变动画循环。
+   *   target  —— 目标拉伸量，由**速度和加速度**算出
+   *   k       —— 当前拉伸量，每帧向 target 逼近（弹簧回弹的感觉）
+   *   lastAt  —— 最近一次手指移动的时刻；超过 90ms 没动就把 target 归零
+   *
+   * 所以：猛加速 → target 变大 → 水珠被拉长；一停手 → target 归零 →
+   * 水珠自己缩回圆形；减速 → 加速度为负，不参与拉伸，自然回收。
+   */
+  const anim = useRef({ raf: 0, k: 0, target: 0, lastAt: 0, lastV: 0 })
+
+  const startLoop = () => {
+    const st = anim.current
+    cancelAnimationFrame(st.raf)
+    const loop = () => {
+      const drop = dropRef.current
+      if (!drop) return
+      // 停手超过 90ms：目标归零，水珠回弹
+      if (performance.now() - st.lastAt > 90) st.target = 0
+      st.k += (st.target - st.k) * 0.22
+      if (Math.abs(st.k) < 0.002) st.k = 0
+      drop.style.transform = `translateX(-50%) scaleX(${1 + st.k}) scaleY(${1 - st.k * 0.3})`
+      st.raf = requestAnimationFrame(loop)
+    }
+    st.raf = requestAnimationFrame(loop)
+  }
+
+  const stopLoop = () => {
+    cancelAnimationFrame(anim.current.raf)
+    anim.current.raf = 0
+  }
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = {
@@ -273,8 +303,13 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
       lastT: performance.now(),
       speed: 0,
     }
+    anim.current.k = 0
+    anim.current.target = 0
+    anim.current.lastAt = performance.now()
+    anim.current.lastV = 0
     // 捕获指针：手指滑出底栏也继续收到 move/up，不会中途丢事件
     barRef.current?.setPointerCapture?.(e.pointerId)
+    startLoop()
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -288,29 +323,33 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
     if (!d.moved && Math.abs(dx) < 6) return
     d.moved = true
 
-    // 速度：用指数平滑，避免单帧抖动让拉伸忽大忽小
+    // 速度 + 加速度（都取绝对值，方向不影响拉伸量）
     const now = performance.now()
     const dt = Math.max(1, now - d.lastT)
     const v = Math.abs(e.clientX - d.lastX) / dt
+    const a = (v - anim.current.lastV) / dt
     d.speed = d.speed * 0.65 + v * 0.35
+    anim.current.lastV = v
+    anim.current.lastAt = now
     d.lastX = e.clientX
     d.lastT = now
+
+    // 目标拉伸：速度贡献为主，**正向加速度**额外加成；减速不加成（自然回收）
+    const target = Math.min(Math.max(v * 0.55 + Math.max(a, 0) * 120, 0), 0.6)
+    anim.current.target = target
 
     const rect = bar.getBoundingClientRect()
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
 
-    // 拖动期间接管指示条：禁用 CSS 过渡，直接写 left / transform。
-    // 拉伸 = 位移贡献 + 速度贡献：滑得越快，水珠被扯得越长。
+    // left 跟手；transform 由动画循环统一更新
     drop.classList.remove('tab-drop--moving')
     drop.style.transition = 'none'
     drop.style.left = `${ratio * 100}%`
-    const k = Math.min(Math.abs(dx) * 0.002 + d.speed * 0.45, 0.65)
-    drop.style.transform = `translateX(-50%) scaleX(${1 + k}) scaleY(${1 - k * 0.3})`
 
     // 滑到哪格切哪格
     const idx = Math.min(tabs.length - 1, Math.max(0, Math.floor(ratio * tabs.length)))
-    const target = tabs[idx]
-    if (target && target.to !== tabs[activeIdx]?.to) nav(target.to)
+    const targetTab = tabs[idx]
+    if (targetTab && targetTab.to !== tabs[activeIdx]?.to) nav(targetTab.to)
   }
 
   const endDrag = () => {
@@ -319,6 +358,7 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
     dragRef.current = null
     if (d.moved) suppressClick.current = true
 
+    stopLoop()
     const drop = dropRef.current
     if (!drop) return
     // 松手吸附的速度也跟手速走：快滑 → 180ms 干脆吸附；慢滑 → 380ms 柔和归位

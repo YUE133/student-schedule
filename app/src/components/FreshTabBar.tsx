@@ -72,6 +72,32 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
   /** 指示块正常位置（和 JSX 里的 style 一致） */
   const thumbLeft = () => `calc(0.375rem + (100% - 0.75rem) * ${(activeIdx + 0.5) / n})`
 
+  /**
+   * 形变动画循环（和经典版同一套）：target 由速度和加速度算，
+   * k 每帧向 target 逼近；停手 90ms 后 target 归零，水珠自己回圆。
+   */
+  const anim = useRef({ raf: 0, k: 0, target: 0, lastAt: 0, lastV: 0 })
+
+  const startLoop = () => {
+    const st = anim.current
+    cancelAnimationFrame(st.raf)
+    const loop = () => {
+      const thumb = thumbRef.current
+      if (!thumb) return
+      if (performance.now() - st.lastAt > 90) st.target = 0
+      st.k += (st.target - st.k) * 0.22
+      if (Math.abs(st.k) < 0.002) st.k = 0
+      thumb.style.transform = `translate(-50%, -50%) scaleX(${1 + st.k}) scaleY(${1 - st.k * 0.3})`
+      st.raf = requestAnimationFrame(loop)
+    }
+    st.raf = requestAnimationFrame(loop)
+  }
+
+  const stopLoop = () => {
+    cancelAnimationFrame(anim.current.raf)
+    anim.current.raf = 0
+  }
+
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = {
       id: e.pointerId,
@@ -81,8 +107,13 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
       lastT: performance.now(),
       speed: 0,
     }
+    anim.current.k = 0
+    anim.current.target = 0
+    anim.current.lastAt = performance.now()
+    anim.current.lastV = 0
     // 捕获指针：手指滑出底栏也继续收到 move/up，不会中途丢事件
     barRef.current?.setPointerCapture?.(e.pointerId)
+    startLoop()
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -99,9 +130,15 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     const now = performance.now()
     const dt = Math.max(1, now - d.lastT)
     const v = Math.abs(e.clientX - d.lastX) / dt
+    const a = (v - anim.current.lastV) / dt
     d.speed = d.speed * 0.65 + v * 0.35
+    anim.current.lastV = v
+    anim.current.lastAt = now
     d.lastX = e.clientX
     d.lastT = now
+
+    const target = Math.min(Math.max(v * 0.55 + Math.max(a, 0) * 120, 0), 0.6)
+    anim.current.target = target
 
     const rect = bar.getBoundingClientRect()
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width))
@@ -109,12 +146,10 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     thumb.classList.remove('fresh-tabs__thumb--moving')
     thumb.style.transition = 'none'
     thumb.style.left = `${ratio * 100}%`
-    const k = Math.min(Math.abs(dx) * 0.002 + d.speed * 0.45, 0.65)
-    thumb.style.transform = `translate(-50%, -50%) scaleX(${1 + k}) scaleY(${1 - k * 0.3})`
 
     const idx = Math.min(tabs.length - 1, Math.max(0, Math.floor(ratio * tabs.length)))
-    const target = tabs[idx]
-    if (target && target.to !== tabs[activeIdx]?.to) nav(target.to)
+    const targetTab = tabs[idx]
+    if (targetTab && targetTab.to !== tabs[activeIdx]?.to) nav(targetTab.to)
   }
 
   const endDrag = () => {
@@ -123,6 +158,7 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     dragRef.current = null
     if (d.moved) suppressClick.current = true
 
+    stopLoop()
     const thumb = thumbRef.current
     if (!thumb) return
     const dur = d.speed > 0.8 ? 180 : d.speed > 0.3 ? 260 : 380
