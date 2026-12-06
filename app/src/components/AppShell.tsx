@@ -243,7 +243,7 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
     el.classList.remove('tab-drop--moving')
     void el.offsetWidth
     el.classList.add('tab-drop--moving')
-    const timer = window.setTimeout(() => el.classList.remove('tab-drop--moving'), 420)
+    const timer = window.setTimeout(() => el.classList.remove('tab-drop--moving'), 500)
     return () => window.clearTimeout(timer)
   }, [activeIdx])
 

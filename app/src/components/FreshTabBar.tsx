@@ -49,7 +49,7 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
     el.classList.remove('fresh-tabs__thumb--moving')
     void el.offsetWidth
     el.classList.add('fresh-tabs__thumb--moving')
-    const timer = window.setTimeout(() => el.classList.remove('fresh-tabs__thumb--moving'), 420)
+    const timer = window.setTimeout(() => el.classList.remove('fresh-tabs__thumb--moving'), 500)
     return () => window.clearTimeout(timer)
   }, [activeIdx])
 

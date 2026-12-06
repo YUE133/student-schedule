@@ -425,12 +425,12 @@
       inset 0 -1px 1px rgba(255, 255, 255, 0.3),
       0 1px 2px rgba(30, 43, 39, 0.08);
     /* 切换 Tab 时指示条滑过去（之前漏了这条，一直是瞬间跳位） */
-    transition: left 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+    transition: left 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   /* 滑动途中像水珠一样先缩后拉再回弹 */
   .tab-drop--moving {
-    animation: tab-drop-stretch 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: tab-drop-stretch 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   /*
@@ -1168,14 +1168,19 @@ a.card:active {
 }
 
 
+/* 液滴水珠：滑动途中明显拉长、略压扁，到位后回弹。
+   参考 vivo 相册底栏：从一格滑到另一格时像是被「扯」过去的 */
 @keyframes tab-drop-stretch {
   0% {
-    transform: translateX(-50%) scaleX(0.82);
+    transform: translateX(-50%) scaleX(0.72) scaleY(1.06);
   }
-  55% {
-    transform: translateX(-50%) scaleX(1.1);
+  45% {
+    transform: translateX(-50%) scaleX(1.42) scaleY(0.9);
+  }
+  72% {
+    transform: translateX(-50%) scaleX(0.94) scaleY(1.02);
   }
   100% {
-    transform: translateX(-50%) scaleX(1);
+    transform: translateX(-50%) scaleX(1) scaleY(1);
   }
 }

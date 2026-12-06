@@ -146,23 +146,26 @@ html[data-style='fresh'] .glass-bar {
   border-radius: 999px;
   background-color: rgb(var(--qf-moss) / 0.11);
   /* 曲线和经典版指示条同一档，两个风格来回切时手感一致 */
-  transition: left 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: left 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   pointer-events: none;
 }
 
 .fresh-tabs__thumb--moving {
-  animation: tab-drop-stretch 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: fresh-thumb-stretch 0.46s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@keyframes tab-drop-stretch {
+@keyframes fresh-thumb-stretch {
   0% {
-    transform: translate(-50%, -50%) scaleX(0.82);
+    transform: translate(-50%, -50%) scaleX(0.72) scaleY(1.06);
   }
-  55% {
-    transform: translate(-50%, -50%) scaleX(1.1);
+  45% {
+    transform: translate(-50%, -50%) scaleX(1.42) scaleY(0.9);
+  }
+  72% {
+    transform: translate(-50%, -50%) scaleX(0.94) scaleY(1.02);
   }
   100% {
-    transform: translate(-50%, -50%) scaleX(1);
+    transform: translate(-50%, -50%) scaleX(1) scaleY(1);
   }
 }
 
