@@ -82,7 +82,7 @@ export default function FreshTabBar({ tabs }: { tabs: Tab[] }) {
             }}
             className={({ isActive }) =>
               [
-                'relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] transition-colors',
+                'tab-press relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[0.6875rem] transition-colors',
                 isActive ? 'font-medium text-moss' : 'text-muted',
               ].join(' ')
             }

@@ -39,7 +39,7 @@ function useTapRipple() {
 
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null
-      const el = t?.closest('button, .btn, [role="button"]') as HTMLElement | null
+      const el = t?.closest('button, .btn, [role="button"], .tab-press') as HTMLElement | null
       if (!el) return
 
       // 光晕用绝对定位，宿主必须是定位祖先；overflow 要裁成按钮的圆角
@@ -79,12 +79,14 @@ function useDragElastic() {
     if (!enabled) return
 
     let active: { el: HTMLElement; sx: number; sy: number; id: number } | null = null
+    let dragged = false
 
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null
       const el = t?.closest('.btn') as HTMLElement | null
       if (!el) return
       active = { el, sx: e.clientX, sy: e.clientY, id: e.pointerId }
+      dragged = false
       el.style.transition = 'none'
     }
 
@@ -94,8 +96,10 @@ function useDragElastic() {
       const dy = e.clientY - active.sy
       const dist = Math.hypot(dx, dy)
       if (dist < 3) return
+      // 超过 6px 就算「拖」——松手后吃掉这次 click，避免拖完直接跳页
+      if (dist > 6) dragged = true
 
-      const k = Math.min(dist * 0.0012 * factor, 0.12 * factor)
+      const k = Math.min(dist * 0.002 * factor, 0.16 * factor)
       const ang = (Math.atan2(dy, dx) * 180) / Math.PI
       active.el.style.transform =
         `rotate(${ang}deg) scaleX(${1 + k}) scaleY(${1 - k * 0.6}) rotate(${-ang}deg)`
@@ -110,17 +114,31 @@ function useDragElastic() {
         if (el) el.style.transition = ''
       }, 500)
       active = null
+      // click 在 pointerup 之后同步触发，50ms 后再清标记
+      window.setTimeout(() => {
+        dragged = false
+      }, 50)
+    }
+
+    // 拖拽结束后吞掉 click：不吞的话松手会立刻触发按钮的跳转/提交
+    const onClickCapture = (e: MouseEvent) => {
+      if (!dragged) return
+      e.preventDefault()
+      e.stopPropagation()
+      dragged = false
     }
 
     document.addEventListener('pointerdown', onDown, true)
     document.addEventListener('pointermove', onMove, true)
     document.addEventListener('pointerup', onUp, true)
     document.addEventListener('pointercancel', onUp, true)
+    document.addEventListener('click', onClickCapture, true)
     return () => {
       document.removeEventListener('pointerdown', onDown, true)
       document.removeEventListener('pointermove', onMove, true)
       document.removeEventListener('pointerup', onUp, true)
       document.removeEventListener('pointercancel', onUp, true)
+      document.removeEventListener('click', onClickCapture, true)
     }
   }, [enabled, factor])
 }

@@ -271,7 +271,7 @@ function TabBar({ tabs }: { tabs: Tab[] }) {
             }}
             className={({ isActive }) =>
               [
-                'flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[0.65625rem] transition',
+                'tab-press flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[0.65625rem] transition',
                 isActive ? 'text-moss' : 'text-pale',
               ].join(' ')
             }

@@ -271,6 +271,9 @@
     /* OriginOS 7 的「弹性」：按下带一点过冲，松开回弹。用自定义曲线而不是 ease-out */
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1.15);
     -webkit-tap-highlight-color: transparent;
+    /* 按下拖动时不触发页面滚动，否则浏览器会在滚动手势开始时 cancel 指针事件，
+       拖拽形变刚出现就被掐断（真机上「没感觉到」的根因） */
+    touch-action: none;
   }
   .btn-primary {
     @apply btn text-white;
@@ -1139,4 +1142,20 @@ a.card {
 button.card:active,
 a.card:active {
   transform: scale(0.985);
+}
+
+
+/* ==========================================================================
+ * Tab 按压回弹（OriginOS 7 弹性动效）
+ *
+ * 底部 Tab 的每一格加「按下缩小、松手回弹」。指示块本身的移动在
+ * TabBar / FreshTabBar 的 CSS 里已经是过渡动画，这里只补手指按下的那一层。
+ * ========================================================================== */
+.tab-press {
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1.15);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab-press:active {
+  transform: scale(0.88);
 }
